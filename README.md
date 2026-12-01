@@ -7,18 +7,30 @@ Everything runs in the browser. There is no backend, and the video never leaves 
 
 ## What works today
 
-This stage builds the computer vision the instrument sits on:
+**The sea and its sound.** 200 glowing notes fill the screen, and sweeping through them plays:
 
-- A start button that asks for camera permission.
-- The webcam full screen, mirrored like a selfie view.
+- Every note is in **A minor pentatonic from A2 to A5**, 16 pitches, one horizontal band each.
+  Low notes are big slow orbs at the bottom; high notes are small twinkling sparks at the top.
+- A hand **pushes notes like a wave**. They light up, sound, and drift back to their home spots.
+  Moving faster pushes harder and plays louder.
+- Four voices by depth, top to bottom: **glass bells, harp plucks, drowned "ooh" voices, deep
+  booms**, all synthesised with Web Audio. There are no audio files.
+- Everything snaps to a **16th-note grid at 90 BPM**, at most 4 notes per tick, with a cooldown per
+  note, so a careless sweep still sounds musical.
+- A tempo-synced echo and a cave-sized reverb over everything, and a quiet backing groove of soft
+  drums and a low hum through **Am, F, C, G** that never stops.
+- Sound starts when you press **Start**, as browsers require.
+
+**The hands that play it.** The tracking layer underneath:
+
 - Up to **4 hands** tracked with [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker),
   running in a Web Worker so tracking never stutters the animation.
 - For each hand: a stable id, palm center, index fingertip, and speed, all in screen pixels.
-- A dot on each palm and a small FPS counter, so you can see tracking working.
-- If the camera is blocked or missing, a message explaining why, and the **mouse acts as one hand**
-  with the same data.
+- The **mouse acts as one hand** with the same data when there is no camera.
 
-The notes and sound come next. They consume the hand data described in [Hand data](#hand-data).
+Right now the sea is played by the **mouse**, and the webcam hands are the next step: both are a
+`HandSource`, so switching over is one line in `src/main.ts`. The plan for this stage, as
+requirements, design and tasks, is in [`.kiro/specs/sea-and-sound/`](.kiro/specs/sea-and-sound).
 
 ## Run it
 
@@ -29,13 +41,12 @@ npm install
 npm run dev
 ```
 
-Open the printed URL (http://localhost:5173), click **Start**, and allow the camera.
+Open the printed URL (http://localhost:5173), click **Start**, and sweep the mouse across the
+screen. Sound only begins on that click, because browsers refuse to start audio before a gesture.
 
-Browsers only grant camera access on `localhost` or over HTTPS, so opening `index.html` as a
-file will not work.
-
-The first start downloads the hand model (about 7.8 MB) from Google's model host, then the
-browser caches it.
+The camera is not wired to the sea yet, so this stage needs no permission. Once it is, browsers
+only grant camera access on `localhost` or over HTTPS, and the first start downloads the hand
+model (about 7.8 MB) from Google's model host, which the browser then caches.
 
 | Command | What it does |
 | --- | --- |
@@ -99,6 +110,38 @@ Three details worth knowing if you change this layer:
 - **Mirroring happens twice, consistently.** CSS flips the video for display, and
   `cameraToScreen` flips the coordinates to match. Change one and you must change the other.
 
+## How the sea works
+
+`src/sea` is the instrument, `src/audio` is the sound, and `src/ui/seaRenderer.ts` draws it.
+`src/sea` is pure logic with no DOM and no Web Audio, which is what makes it property-testable.
+
+| File | Role |
+| --- | --- |
+| `sea/scale.ts` | A minor pentatonic, A2 to A5, and MIDI to frequency |
+| `sea/grid.ts` | Snapping a time forward onto the 90 BPM 16th-note grid |
+| `sea/scheduler.ts` | The cooldown and the 4-notes-per-tick cap |
+| `sea/field.ts` | 200 notes, their layout, and the spring physics of a passing hand |
+| `sea/waves.ts` | Hands to waves: adds each hand's direction of travel |
+| `sea/layers.ts` | The four depth layers and their colours and sends |
+| `audio/voices.ts` | The four synth voices |
+| `audio/groove.ts` | The backing drums and the Am-F-C-G hum |
+| `audio/engine.ts` | Layer buses, echo, cave reverb, master limiter |
+| `ui/seaRenderer.ts` | Glow sprites, additive compositing, the fading wake |
+
+A sweeping hand touches dozens of notes in a fraction of a second, so three rules stand between
+gesture and sound. Pitch is restricted to a pentatonic scale, which has no clashing intervals.
+Timing is snapped forward to the next 16th note. Density is capped by a 320 ms per-note cooldown
+and a limit of 4 notes per grid point.
+
+Three details worth knowing if you change this layer:
+
+- **Excess notes are dropped, not delayed.** Queueing them onto later grid points would keep the
+  sea playing for seconds after the hand stopped, and the sound would trail the gesture.
+- **Light waits for sound.** Quantising delays a note by up to 167 ms, so `main.ts` holds its flare
+  back until the audio clock reaches the scheduled time. Flaring on touch puts the light early.
+- **The canvas is never cleared and never opaque.** Each frame erases a third of the last one, which
+  leaves a wake and lets the webcam show through once it is behind the sea.
+
 ## Tests
 
 ```bash
@@ -108,6 +151,20 @@ npm test
 The interesting properties hold for every input, not just a few examples, so they are checked
 with [fast-check](https://fast-check.dev):
 
+- **Every note is playable.** For any window size and any population, every note's pitch is in A
+  minor pentatonic and within A2 to A5, and its frequency matches its pitch.
+- **Quantised times land on the beat grid.** For any request time, the result is an exact multiple
+  of a 16th note, never earlier than asked and never more than one step late. Quantising is
+  idempotent and monotonic, and survives NaN, infinities, and magnitudes that overflow the division.
+- **A note never replays inside its cooldown.** For any sweep and any cooldown, including requests
+  that arrive out of order, consecutive soundings of one note are at least a cooldown apart.
+- **No more than 4 notes per tick.** For any sweep and any cap, no grid point ever holds more than
+  the cap, including the worst case of all 200 notes struck in a single instant.
+- **The wave behaves.** A faster hand pushes further and plays louder, the field drifts back to its
+  home spots once hands are gone, notes stay on screen under four hands at absurd speeds, and a
+  note touched by several hands at once sounds once, at the loudest hand's velocity.
+- **Hand headings are sane.** Every heading is a unit vector or zero, positions are always finite,
+  and the memory of hands never accumulates.
 - **Camera-to-screen mapping stays on screen.** For any landmark (including the out-of-frame
   values MediaPipe reports, and NaN or infinity), any camera resolution, and any window size,
   the mapped point is inside the window. A second property pins down the mirror: the camera's
