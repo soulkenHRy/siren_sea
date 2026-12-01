@@ -7,7 +7,7 @@
 
 import { BAND_COUNT } from './scale.ts';
 
-export type LayerId = 'booms' | 'voices' | 'plucks' | 'bells';
+export type LayerId = 'bass' | 'voices' | 'harp' | 'bells';
 
 export interface Layer {
   readonly id: LayerId;
@@ -21,15 +21,28 @@ export interface Layer {
   readonly reverbSend: number;
 }
 
-/** Index 0 is the bottom of the screen, index 3 the top. */
+/**
+ * Index 0 is the bottom of the screen, index 3 the top. Colours are unchanged
+ * from the first version of the sea; the sends are lower, so a melody stays in
+ * front of its own tail.
+ */
 export const LAYERS: readonly Layer[] = [
-  { id: 'booms', label: 'deep booms', hsl: [228, 72, 58], echoSend: 0.1, reverbSend: 0.4 },
-  { id: 'voices', label: 'drowned voices', hsl: [202, 80, 62], echoSend: 0.22, reverbSend: 0.85 },
-  { id: 'plucks', label: 'harp plucks', hsl: [172, 78, 64], echoSend: 0.38, reverbSend: 0.6 },
-  { id: 'bells', label: 'glass bells', hsl: [186, 92, 84], echoSend: 0.55, reverbSend: 0.7 },
+  { id: 'bass', label: 'sea floor bass', hsl: [228, 72, 58], echoSend: 0.06, reverbSend: 0.22 },
+  { id: 'voices', label: 'drowned voices', hsl: [202, 80, 62], echoSend: 0.14, reverbSend: 0.5 },
+  { id: 'harp', label: 'harp', hsl: [172, 78, 64], echoSend: 0.22, reverbSend: 0.34 },
+  { id: 'bells', label: 'glass bells', hsl: [186, 92, 84], echoSend: 0.3, reverbSend: 0.4 },
 ];
 
 export const LAYER_COUNT = LAYERS.length;
+
+/** The bass, which the four lowest bands sound instead of their own pitch. */
+export const BASS_LAYER = 0;
+
+/** The harp, which sounds every arpeggio whatever bands the sweep crossed. */
+export const HARP_LAYER = 2;
+
+/** The bells, which only ring off the beat. */
+export const BELL_LAYER = LAYER_COUNT - 1;
 
 /** Which layer a band belongs to. Bands count up from the bottom of the screen. */
 export function layerIndexForBand(bandIndex: number, bandCount = BAND_COUNT): number {

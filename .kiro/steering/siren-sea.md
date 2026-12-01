@@ -43,10 +43,19 @@ Dark and haunted. Deep water at night, not a neon toy.
 
 ## Sound rules
 
-- Pitch stays in A minor pentatonic, A2 to A5. Nothing invents a pitch outside `PITCHES`.
+- Pitch stays in A minor pentatonic. The 16 bands run A2 to A5 and nothing invents a pitch outside
+  `PITCHES`; only the bass reaches lower, down to the G2 of `BASS_FLOOR_MIDI`.
 - Everything audible snaps to the 16th-note grid at 90 BPM before it plays.
-- Density is capped: a per-note cooldown and at most 4 notes per grid point. Excess is dropped,
-  not delayed, so sound stays with the gesture.
+- The sea arranges rather than permits. `src/sea/arranger.ts` decides what sounds: one melody note
+  per hand per eighth, one harmony note behind it, an eight-note harp arpeggio for a sweep, one
+  bass note and one bell per beat. Density needs no separate cap, and nothing is ever delayed to
+  make room, so sound stays with the gesture.
+- The harmony is a progression of four chords, two bars each, in `src/sea/chords.ts`. The pad and
+  the arranger both read the current chord from the grid step, so they cannot disagree. **No voice
+  ever sounds a B**: it is a semitone from the C the sea plays constantly.
+- Voices are additive: stacks of sines with separate envelopes per partial. Never tune anything
+  with a `DelayNode` in a feedback loop — the 128-sample floor makes it impossible to tune above
+  about 350 Hz, which is the bug that cost the harp half its range.
 - Audio starts only inside a user gesture, as browsers require, and the page must survive audio
   failing to start.
 
@@ -61,7 +70,10 @@ Dark and haunted. Deep water at night, not a neon toy.
 - Generate hostile inputs. NaN, infinities, zero-size windows, backwards clocks and empty
   collections have all found real bugs in this repo.
 - Hardware-bound layers (camera, Web Audio, canvas) are not unit-tested. Verify them in a browser
-  and say what you checked.
+  and say what you checked. A stub `AudioContext` in a throwaway harness is the way to check that a
+  voice sounds the pitch it was asked for; do not commit it as a test.
+- Generate dropouts. Hand ids survive brief losses of tracking, so anything keyed by hand id has to
+  survive a hand vanishing for one frame and coming back. That has already been a real bug.
 - `npm test` and `npm run typecheck` must both pass before anything is committed.
 
 ## Repository rules

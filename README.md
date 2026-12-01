@@ -13,12 +13,17 @@ Everything runs in the browser. There is no backend, and the video never leaves 
   Low notes are big slow orbs at the bottom; high notes are small twinkling sparks at the top.
 - A hand **pushes notes like a wave**. They light up, sound, and drift back to their home spots.
   Moving faster pushes harder and plays louder.
-- Four voices by depth, top to bottom: **glass bells, harp plucks, drowned "ooh" voices, deep
-  booms**, all synthesised with Web Audio. There are no audio files.
-- Everything snaps to a **16th-note grid at 90 BPM**, at most 4 notes per tick, with a cooldown per
-  note, so a careless sweep still sounds musical.
+- The sea **arranges what it plays**, so any movement comes out as a melody. A slow hand draws one
+  note per eighth, the note nearest its palm, preferring the current chord's notes on beats 1 and
+  3 and never leaping more than a fifth. A fast sweep throws an **eight-note harp arpeggio** through
+  the chord. Faster movement adds a harmony below the line, the sea floor answers with a bass note
+  on the beat, the shallows ring bells off the beat, and a hand that plays for two bars takes a
+  breath.
+- Four voices by depth, top to bottom: **glass bells, harp, drowned "ooh" voices, bass**, all
+  synthesised from stacks of sines with Web Audio. There are no audio files.
+- Everything snaps to a **16th-note grid at 90 BPM**.
 - A tempo-synced echo and a cave-sized reverb over everything, and a quiet backing groove of soft
-  drums and a low hum through **Am, F, C, G** that never stops.
+  kick and shaker under a pad moving through **Am7, Fmaj7, Cadd9, Gsus2** that never stops.
 - Sound starts when you press **Start**, as browsers require.
 
 **The hands that play it.** The tracking layer underneath:
@@ -29,8 +34,9 @@ Everything runs in the browser. There is no backend, and the video never leaves 
 - The **mouse acts as one hand** with the same data when there is no camera.
 
 Right now the sea is played by the **mouse**, and the webcam hands are the next step: both are a
-`HandSource`, so switching over is one line in `src/main.ts`. The plan for this stage, as
-requirements, design and tasks, is in [`.kiro/specs/sea-and-sound/`](.kiro/specs/sea-and-sound).
+`HandSource`, so switching over is one line in `src/main.ts`. The plans, as requirements, design
+and tasks, are in [`.kiro/specs/sea-and-sound/`](.kiro/specs/sea-and-sound) for the sea itself and
+[`.kiro/specs/melodic-sea/`](.kiro/specs/melodic-sea) for the way it makes music.
 
 ## Run it
 
@@ -118,25 +124,30 @@ Three details worth knowing if you change this layer:
 | File | Role |
 | --- | --- |
 | `sea/scale.ts` | A minor pentatonic, A2 to A5, and MIDI to frequency |
-| `sea/grid.ts` | Snapping a time forward onto the 90 BPM 16th-note grid |
-| `sea/scheduler.ts` | The cooldown and the 4-notes-per-tick cap |
+| `sea/grid.ts` | The 90 BPM 16th-note grid, its eighths, beats and accents |
+| `sea/chords.ts` | The progression, and which of its notes the sea may play |
+| `sea/arranger.ts` | What actually sounds: melody, arpeggio, harmony, bass, bells, breath |
 | `sea/field.ts` | 200 notes, their layout, and the spring physics of a passing hand |
 | `sea/waves.ts` | Hands to waves: adds each hand's direction of travel |
 | `sea/layers.ts` | The four depth layers and their colours and sends |
 | `audio/voices.ts` | The four synth voices |
-| `audio/groove.ts` | The backing drums and the Am-F-C-G hum |
+| `audio/groove.ts` | The backing kick, shaker and pad |
 | `audio/engine.ts` | Layer buses, echo, cave reverb, master limiter |
 | `ui/seaRenderer.ts` | Glow sprites, additive compositing, the fading wake |
 
-A sweeping hand touches dozens of notes in a fraction of a second, so three rules stand between
-gesture and sound. Pitch is restricted to a pentatonic scale, which has no clashing intervals.
-Timing is snapped forward to the next 16th note. Density is capped by a 320 ms per-note cooldown
-and a limit of 4 notes per grid point.
+A sweeping hand touches dozens of notes in a fraction of a second. Playing them all is a cloud of
+pitches, so the arranger decides instead of permitting: the touches say where a hand is, and its
+rules say what that should sound like. Pitch never leaves the pentatonic scale, which has no
+clashing intervals, and every sound is snapped forward onto the 16th-note grid.
 
-Three details worth knowing if you change this layer:
+Four details worth knowing if you change this layer:
 
-- **Excess notes are dropped, not delayed.** Queueing them onto later grid points would keep the
-  sea playing for seconds after the hand stopped, and the sound would trail the gesture.
+- **Density is bounded by the rules, not by a cap.** One melody note per hand per eighth, one
+  harmony behind it, one arpeggio note per 16th, one bass note and one bell per beat. Nothing is
+  queued onto a later grid point: that would keep the sea playing after the hand stopped.
+- **Hand state outlives a dropout.** Tracking loses a hand for a frame now and then, so the
+  arranger remembers each hand for 1.3 s after it was last seen. Forgetting sooner lets a blinking
+  hand play the same eighth twice.
 - **Light waits for sound.** Quantising delays a note by up to 167 ms, so `main.ts` holds its flare
   back until the audio clock reaches the scheduled time. Flaring on touch puts the light early.
 - **The canvas is never cleared and never opaque.** Each frame erases a third of the last one, which
@@ -156,13 +167,21 @@ with [fast-check](https://fast-check.dev):
 - **Quantised times land on the beat grid.** For any request time, the result is an exact multiple
   of a 16th note, never earlier than asked and never more than one step late. Quantising is
   idempotent and monotonic, and survives NaN, infinities, and magnitudes that overflow the division.
-- **A note never replays inside its cooldown.** For any sweep and any cooldown, including requests
-  that arrive out of order, consecutive soundings of one note are at least a cooldown apart.
-- **No more than 4 notes per tick.** For any sweep and any cap, no grid point ever holds more than
-  the cap, including the worst case of all 200 notes struck in a single instant.
+- **Everything the sea plays is in the scale.** For any spell of play, every melody, harmony,
+  arpeggio and bass note is in A minor pentatonic, between G2 and A5, and is never a B — not in a
+  note, a voicing or the pad.
+- **The melody holds its shape.** No hand ever plays more than one note per eighth; consecutive
+  notes from one hand are never more than 7 semitones apart, except straight after an arpeggio; and
+  a note on beat 1 or 3 is a chord tone whenever the hand was touching one.
+- **A sweep is a real arpeggio.** Eight notes on consecutive 16ths, all tones of the chord it began
+  on, running the way the hand moves, each 12% quieter than the last, at most one per hand every
+  1.3 s, and never over its own tail.
+- **The sea keeps its places.** The bass sounds only on beats and only the chord's bass note, bells
+  only off the beat, one of each per beat; a hand playing every eighth goes quiet for one after two
+  bars.
 - **The wave behaves.** A faster hand pushes further and plays louder, the field drifts back to its
-  home spots once hands are gone, notes stay on screen under four hands at absurd speeds, and a
-  note touched by several hands at once sounds once, at the loudest hand's velocity.
+  home spots once hands are gone, notes stay on screen under four hands at absurd speeds, and every
+  hand that reaches a note reports it once a frame.
 - **Hand headings are sane.** Every heading is a unit vector or zero, positions are always finite,
   and the memory of hands never accumulates.
 - **Camera-to-screen mapping stays on screen.** For any landmark (including the out-of-frame
