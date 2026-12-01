@@ -10,14 +10,20 @@
   </head>
   <body>
     <video id="camera" class="camera" playsinline muted></video>
+    <canvas id="sea" class="sea" aria-hidden="true"></canvas>
     <canvas id="overlay" class="overlay" aria-hidden="true"></canvas>
     <div id="fps" class="fps" hidden></div>
+    <div id="hud" class="hud" aria-hidden="true" hidden>
+      <span>A minor pentatonic · A2–A5</span>
+      <span>90 BPM · 16ths</span>
+      <span id="chord">Am</span>
+    </div>
     <p id="notice" class="notice" role="alert" hidden></p>
     <main id="intro" class="intro">
       <h1>Siren Sea</h1>
       <p class="tagline">Sweep your hands through a sea of glowing notes.</p>
       <button id="start" class="start" type="button">Start</button>
-      <p class="hint">Uses your camera. The video stays on this device.</p>
+      <p class="hint">Move your mouse to play. Sound starts when you click.</p>
       <p id="status" class="status" role="status" aria-live="polite"></p>
     </main>
     <script type="module" src="/src/main.ts"></script>
