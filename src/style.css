@@ -1,0 +1,153 @@
+:root {
+  color-scheme: dark;
+  --deep: #050b18;
+  --glow: #7cf7e4;
+  --text: #e6fbff;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--deep);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: radial-gradient(ellipse at 50% 120%, #0f4152 0%, #071628 45%, var(--deep) 75%);
+  touch-action: none; /* the pointer can act as a hand, so don't scroll or zoom */
+  user-select: none;
+}
+
+/* Full-screen webcam, mirrored like a selfie view. */
+.camera {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+
+.camera-on .camera {
+  opacity: 1;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.fps {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 50%);
+  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.notice {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  width: max-content;
+  max-width: min(92vw, 560px);
+  margin: 0;
+  padding: 10px 16px;
+  transform: translateX(-50%);
+  border: 1px solid rgb(124 247 228 / 40%);
+  border-radius: 12px;
+  background: rgb(7 22 40 / 85%);
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+}
+
+.intro {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+
+.camera-on .intro {
+  background: rgb(5 11 24 / 60%);
+}
+
+.intro h1 {
+  margin: 0;
+  font-size: clamp(2.75rem, 9vw, 5.5rem);
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 28px rgb(124 247 228 / 70%);
+}
+
+.tagline {
+  margin: 0 0 12px;
+  font-size: 1.15rem;
+  opacity: 0.85;
+}
+
+.start {
+  padding: 0.7em 2.4em;
+  border: 1px solid var(--glow);
+  border-radius: 999px;
+  background: rgb(124 247 228 / 12%);
+  box-shadow: 0 0 24px rgb(124 247 228 / 35%);
+  color: inherit;
+  font: inherit;
+  font-size: 1.25rem;
+  cursor: pointer;
+  transition: background 150ms ease, box-shadow 150ms ease;
+}
+
+.start:hover {
+  background: rgb(124 247 228 / 22%);
+  box-shadow: 0 0 36px rgb(124 247 228 / 55%);
+}
+
+.start:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+}
+
+.start:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.hint,
+.status {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.7;
+}
+
+.status:empty {
+  display: none;
+}
