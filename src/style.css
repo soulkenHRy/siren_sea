@@ -1,8 +1,20 @@
+/* One old sea-tale face, self-hosted from public/fonts with its OFL licence
+   beside it. The latin subset only: it sets the title and nothing else. */
+@font-face {
+  font-family: 'IM Fell English SC';
+  src: url('/fonts/im-fell-english-sc-latin-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   --deep: #050b18;
   --glow: #7cf7e4;
   --text: #e6fbff;
+  /* The one Halloween accent: the moon's halo, the murk, the edges of the wisps. */
+  --violet: #7a4fe0;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--deep);
@@ -74,7 +86,8 @@ body {
   opacity: 1;
 }
 
-/* The sea of notes, between the camera and the palm dots. */
+/* The moon and the murk, then the sea of notes, then the wisps on the hands. */
+.deep,
 .sea,
 .overlay {
   position: fixed;
@@ -84,7 +97,15 @@ body {
   pointer-events: none;
 }
 
-/* Note glows add light, so they bloom where they overlap the water. */
+/* Note glows add light, so they bloom where they overlap the water.
+
+   Only the sea gets a blend mode, and that is a measurement rather than a taste.
+   A second blended full-window layer was the single most expensive thing this
+   feature added: compositing it cost about 16ms a frame in software rendering,
+   while the drawing inside it was free. The deep and the wisps therefore
+   composite with plain alpha. Neither loses anything visible — both are light
+   painted on a transparent canvas over near-black water, where alpha and screen
+   agree — and the frame rate comes back. */
 .sea {
   mix-blend-mode: screen;
 }
@@ -148,17 +169,42 @@ body {
   background: rgb(5 11 24 / 60%);
 }
 
+/* The only thing on the page not set in system-ui: one old sea-tale face for the
+   name, with a teal glow and a wider violet one behind it, breathing over nine
+   seconds. Slow enough to read as something alive under the water, and nothing
+   here blinks.
+
+   Only `opacity` is animated, deliberately. Animating the `text-shadow` is the
+   obvious way to breathe a glow and it costs a full repaint of a 96px-blurred
+   shadow on six-rem text every frame, which measured at over 16ms and halved
+   the frame rate of the start screen on its own. Opacity is composited, so the
+   shadow is painted once and the whole title fades as one layer. */
 .intro h1 {
   margin: 0;
-  font-size: clamp(2.75rem, 9vw, 5.5rem);
-  font-weight: 300;
-  letter-spacing: 0.08em;
-  text-shadow: 0 0 28px rgb(124 247 228 / 70%);
+  font-family: 'IM Fell English SC', 'Iowan Old Style', Georgia, serif;
+  font-size: clamp(3rem, 10vw, 6rem);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 30px rgb(124 247 228 / 55%), 0 0 92px rgb(122 79 224 / 40%);
+  will-change: opacity;
+  animation: haunt 9s ease-in-out infinite;
+}
+
+@keyframes haunt {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 .tagline {
+  max-width: min(94vw, 40ch);
   margin: 0 0 12px;
   font-size: 1.15rem;
+  line-height: 1.45;
   opacity: 0.85;
 }
 
@@ -190,7 +236,27 @@ body {
   cursor: progress;
 }
 
-.hint,
+/* The whole instrument in three lines, under the button where a hand looking for
+   somewhere to start will find it. */
+.howto {
+  display: grid;
+  gap: 3px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.howto,
+.together {
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+}
+
+.together {
+  margin: 0;
+}
+
 .status {
   margin: 0;
   font-size: 0.9rem;
@@ -199,4 +265,54 @@ body {
 
 .status:empty {
   display: none;
+}
+
+.credit {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  max-width: min(92vw, 820px);
+  transform: translateX(-50%);
+  color: rgb(230 251 255 / 40%);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+/* The sea asking to be played, once ten seconds have gone by without a note.
+   A line of light at the bottom of the water, never a panel. */
+.nudge {
+  position: fixed;
+  bottom: 44px;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+  color: rgb(230 251 255 / 80%);
+  font-size: 0.88rem;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 22px rgb(122 79 224 / 60%);
+  opacity: 0;
+  transition: opacity 1400ms ease;
+  pointer-events: none;
+}
+
+.nudge.listening {
+  opacity: 0.55;
+}
+
+/* Less motion asked for: the murk, the bats and the wisps are slowed right down
+   in the canvas layers, and the drifting chrome here simply stops. */
+@media (prefers-reduced-motion: reduce) {
+  .intro h1 {
+    animation: none;
+    opacity: 0.95;
+  }
+
+  .camera,
+  .veil,
+  .start,
+  .nudge {
+    transition-duration: 1ms;
+  }
 }
