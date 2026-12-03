@@ -3,14 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Siren Sea: a browser instrument. Sweep your hands through a sea of glowing notes." />
+    <meta name="description" content="Siren Sea: a haunted sea of glowing notes. Sweep your hands through it, and the drowned sing back." />
     <meta name="theme-color" content="#050b18" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Siren Sea</title>
+    <link rel="preload" href="/fonts/im-fell-english-sc-latin-400.woff2" as="font" type="font/woff2" crossorigin />
+    <title>Siren Sea · a haunted sea you play with your hands</title>
   </head>
   <body>
     <video id="camera" class="camera" playsinline muted></video>
     <div id="veil" class="veil" aria-hidden="true"></div>
+    <canvas id="deep" class="deep" aria-hidden="true"></canvas>
     <canvas id="sea" class="sea" aria-hidden="true"></canvas>
     <canvas id="overlay" class="overlay" aria-hidden="true"></canvas>
     <div id="fps" class="fps" hidden></div>
@@ -19,13 +21,22 @@
       <span>90 BPM · 16ths</span>
       <span id="chord">Am</span>
     </div>
+    <p id="nudge" class="nudge" aria-hidden="true" hidden>Raise your hands. The sea is listening.</p>
     <p id="notice" class="notice" role="alert" hidden></p>
     <main id="intro" class="intro">
       <h1>Siren Sea</h1>
-      <p class="tagline">Sweep your hands through a sea of glowing notes.</p>
-      <button id="start" class="start" type="button">Start</button>
-      <p class="hint">Raise your hands in front of the camera. No camera? Your mouse works too.</p>
+      <p class="tagline">A haunted sea of glowing notes. Sweep your hands through it, and the drowned sing back.</p>
+      <button id="start" class="start" type="button">Wake the sea</button>
+      <ul class="howto">
+        <li>Wave slowly: a melody</li>
+        <li>Sweep fast: a harp run</li>
+        <li>Low for deep bass, high for bells</li>
+      </ul>
+      <p class="together">Two people can play at once.</p>
       <p id="status" class="status" role="status" aria-live="polite"></p>
+      <footer class="credit">
+        Made with Kiro for Kiroween 2026 · bringing back the touchless music of the 1920 theremin
+      </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

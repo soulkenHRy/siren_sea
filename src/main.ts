@@ -15,9 +15,7 @@ import {
   type TouchedNote,
   type Wave,
 } from './sea/index.ts';
-import { FpsCounter } from './ui/fpsCounter.ts';
-import { PalmOverlay } from './ui/palmOverlay.ts';
-import { SeaRenderer } from './ui/seaRenderer.ts';
+import { FpsCounter, HauntedDeep, SeaRenderer, WispOverlay } from './ui/index.ts';
 import {
   CameraError,
   MouseHand,
@@ -38,10 +36,15 @@ const status = byId('status');
 const notice = byId('notice');
 const hud = byId('hud');
 const chordLabel = byId('chord');
+const nudge = byId('nudge');
 const video = byId<HTMLVideoElement>('camera');
-const overlay = new PalmOverlay(byId<HTMLCanvasElement>('overlay'));
+const deep = new HauntedDeep(byId<HTMLCanvasElement>('deep'));
+const wisps = new WispOverlay(byId<HTMLCanvasElement>('overlay'));
 const renderer = new SeaRenderer(byId<HTMLCanvasElement>('sea'));
 const fps = new FpsCounter(byId('fps'));
+
+/** Seconds of quiet before the sea asks to be played. */
+const IDLE_PROMPT_SECONDS = 10;
 
 /** The fps readout is for developing, so it stays hidden unless ?debug asks for it. */
 const debug = new URLSearchParams(window.location.search).has('debug');
@@ -122,23 +125,31 @@ function say(sentence: string): void {
 }
 
 function run(next: HandSource): void {
-  const firstRun = source === null;
   source?.stop();
   source = next;
   intro.hidden = true;
   hud.hidden = false;
-  if (firstRun) requestAnimationFrame(frame);
+  nudge.hidden = false;
+  // The quiet starts counting from here, not from when the page loaded.
+  handPlayedAt = elapsed;
 }
 
 let lastFrameMs = performance.now();
 /** Seconds the field has been alive, which drives the current and the twinkle. */
 let elapsed = 0;
+/** Seconds on that same clock when a hand last reached into the notes. */
+let handPlayedAt = 0;
+let nudging = false;
 
 function frame(now: number): void {
   // A tab that was in the background can hand us a huge gap: cap it.
   const dt = Math.min(0.05, Math.max(0, (now - lastFrameMs) / 1000));
   lastFrameMs = now;
   elapsed += dt;
+
+  // The moon, the murk and the bats run from the moment the page loads: the start
+  // screen sits in the same water the instrument does.
+  deep.draw(dt, elapsed);
 
   if (source !== null) {
     // Hand data for the rest of the app: stable id, palm and index fingertip
@@ -165,14 +176,26 @@ function frame(now: number): void {
 
     play(waves, touchesByHand);
     showGlowsThatHaveSounded();
+    // A hand in among the notes counts as playing even when audio failed to
+    // start, so a silent sea still stops asking to be played.
+    if (touchesByHand.size > 0) handPlayedAt = elapsed;
 
     renderer.draw(notes, waves, elapsed);
-    overlay.draw(hands);
+    wisps.draw(hands, dt, elapsed);
     if (debug) fps.tick(now, source);
     updateChord();
+    askForHands();
   }
 
   requestAnimationFrame(frame);
+}
+
+/** Fades one faint line in after ten seconds of nobody playing, and out again at a touch. */
+function askForHands(): void {
+  const idle = elapsed - handPlayedAt >= IDLE_PROMPT_SECONDS;
+  if (idle === nudging) return;
+  nudging = idle;
+  nudge.classList.toggle('listening', idle);
 }
 
 /**
@@ -216,8 +239,12 @@ function showGlowsThatHaveSounded(): void {
   const timeline = audio.now;
   const waiting: typeof pending = [];
   for (const item of pending) {
-    if (item.time <= timeline) ignite(item.note, item.velocity);
-    else waiting.push(item);
+    if (item.time <= timeline) {
+      ignite(item.note, item.velocity);
+      // The soul leaves at the moment the sound arrives, so the wisp and the
+      // flare are the same event seen twice.
+      wisps.spawn(item.note);
+    } else waiting.push(item);
   }
   pending = waiting;
 }
@@ -227,3 +254,6 @@ function updateChord(): void {
   const chord = audio.currentChord;
   if (chordLabel.textContent !== chord) chordLabel.textContent = chord;
 }
+
+// The haunted deep draws from the first frame, long before anyone presses Start.
+requestAnimationFrame(frame);

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Test and typecheck the sea",
+      "trigger": "PostFileSave",
+      "description": "The two gates the steering already asks for before anything is committed, run the moment a file under src/ is saved, so a broken property test or a type error is found while the change is still in mind.",
+      "matcher": "src/",
+      "action": {
+        "type": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && npm test && npm run typecheck",
+        "timeout": 180
+      }
+    }
+  ]
+}

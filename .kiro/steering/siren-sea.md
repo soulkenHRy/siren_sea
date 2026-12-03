@@ -31,15 +31,67 @@ something general. Do not add configuration, abstraction or features nobody aske
 
 ## The look
 
-Dark and haunted. Deep water at night, not a neon toy.
+A haunted sea on Halloween night. Deep water under a full moon, not a neon toy.
 
 - The resting sea is nearly dark. Notes lurk at low brightness and flare when they sound, and that
   contrast is the whole effect. If a screenshot of the idle sea looks bright, it is wrong.
 - Light adds: additive compositing, blend modes that lighten, glows that bloom where they overlap.
   Never paint an opaque background over the water; the webcam has to show through.
-- Cold palette: deep blues at depth through teal to near-white at the surface. No warm accents.
-- Movement is slow and liquid. Nothing snaps, nothing bounces hard, nothing blinks.
+- Cold palette: deep blues at depth through teal to near-white at the surface. One accent is
+  allowed, a deep violet around hue 262, and it belongs to three things only: the moon's halo, the
+  murk, and the edges of the wisps. **No orange and no other warm accent** — the sea is drowned,
+  not decorated.
+- Movement is slow and liquid. Nothing snaps, nothing bounces hard, nothing blinks. A glow that
+  breathes takes seconds per cycle; a flicker is two slow sines beating, never an on and an off.
 - Chrome stays out of the way: small, dim, uppercase, no panels or controls over the water.
+
+### What is on screen, from the back forwards
+
+Four layers, stacked by DOM order. Each one only ever adds light to the one behind
+it: every canvas is light painted on a transparent background, so nothing in the
+scenery can darken the water.
+
+- **The camera and the veil.** The player as a dim figure under deep water.
+- **The deep** (`src/ui/hauntedDeep.ts`). The top of the screen is the surface, and a full moon
+  shines through it: a soft disc redrawn in horizontal slices that slide on their own sines, so it
+  wobbles like light through water, inside a faint violet halo. Three pale moonbeams slant down
+  into the deep and sway. Every 30 to 60 seconds a few bats flit across the moon — punched out with
+  `destination-out`, so a silhouette darkens whatever it crosses without knowing its colour. A
+  low-opacity violet murk drifts sideways near the surface and near the floor, like fog on water.
+- **The sea** (`src/ui/seaRenderer.ts`). The notes. This layer is always the brightest thing on
+  screen; the scenery behind it exists to be outshone.
+- **The wisps** (`src/ui/wispOverlay.ts`). A sounded note gives up a wisp that rises and is gone
+  inside a second and a half, like a soul leaving the water, capped so a harp run never looks busy.
+  Each hand carries a will-o'-the-wisp: a cold flame with a short tail of where it has just been.
+
+### The rules that keep it at 60 fps
+
+- Pre-render anything that does not change. Every sprite here — moon, beam, murk band, bat pose,
+  wisp, flame — is painted once into an offscreen canvas and afterwards only scaled, moved, rotated
+  and faded with `globalAlpha`.
+- **No allocation in a draw loop.** No arrays, no objects, no built colour strings per frame.
+  Particles live in fixed-size pools with a free slot found by scan, and trails in pre-allocated
+  `Float32Array`s. A template-string `hsl(...)` per particle is an allocation too.
+- Scenery that is all soft gradient can render below the device pixel ratio. The deep draws at half
+  of CSS pixels and the compositor scales it up; the sea stays at the full ratio, capped at 2.
+- **Count the full-window layers, and give at most one of them a blend mode.** This is where the
+  frame budget actually goes, and it is not where it looks like it goes. Measured in headless
+  software rendering: the deep layer's drawing is free — hiding the layer while still drawing every
+  frame of it gives a clean 60 fps — but compositing it as a second `mix-blend-mode: screen` layer
+  cost about 16 ms a frame and halved the frame rate. Plain alpha compositing gets almost all of it
+  back, and over near-black water it looks the same. Before adding another full-window element,
+  measure with it hidden, so you know whether you are paying for paint or for composite.
+- Animate `opacity` and `transform`, never `text-shadow`. Breathing a 90px-blurred glow on
+  six-rem text by animating the shadow repaints it every frame, which on its own halved the frame
+  rate of the start screen. Animating the element's opacity paints the shadow once.
+
+### Typography and motion preferences
+
+- One display face, self-hosted as a woff2 in `public/fonts` with its OFL licence beside it, and it
+  sets the title only. Everything else is system-ui. Do not add a second web font.
+- Honour `prefers-reduced-motion`. Drifts slow right down through `motionScale()` in
+  `src/ui/motion.ts`, the bats stay in the belfry, and the title's glow stops breathing. A fade
+  still takes the time it always took: scale movement, never the clock on a fade.
 
 ## Sound rules
 
