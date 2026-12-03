@@ -113,7 +113,19 @@ deployment, so that the instrument's musical behaviour is exactly as reviewed.
 1. The system SHALL NOT change `src/sea/arranger.ts`, `src/sea/chords.ts`, `src/sea/grid.ts` or `src/sea/field.ts`.
 2. The system SHALL NOT change the pitch, placement, loudness or quantisation of anything the sea plays.
 3. The system SHALL NOT add a runtime dependency.
-4. The system SHALL keep the existing property tests passing unchanged.
+4. The system SHALL keep every existing property test passing, and SHALL NOT weaken one to make it pass.
+
+## Requirement 9: a deploy gate that can be trusted
+
+**User story:** As a developer, I want `npm test` to mean something when it gates the deployment, so
+that a red run is a real fault rather than a coin toss.
+
+### Acceptance criteria
+
+1. WHEN the leap property generates a hand that disappears for longer than `FORGET_AFTER` THEN the property SHALL NOT fail, because the arranger has forgotten that hand's previous pitch by design.
+2. The system SHALL keep enforcing the leap rule on a hand that is still being seen, however long the gaps between frames are, so the exemption in criterion 1 cannot swallow the property.
+3. The system SHALL NOT change `src/sea/arranger.ts` to achieve this: the behaviour is correct and documented, and the property was claiming more than the design does.
+4. The repaired property SHALL still fail if the leap rule is removed from the arranger.
 
 ## Requirement 8: verified where it actually runs
 

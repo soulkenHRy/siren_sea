@@ -5,6 +5,7 @@ import {
   ARPEGGIO_TAPER,
   Arranger,
   BREATH_EIGHTHS,
+  FORGET_AFTER,
   HARMONY_LEVEL,
   HARMONY_SCALE_STEPS,
   HARMONY_SPEED,
@@ -26,7 +27,7 @@ import {
   isStrongBeat,
 } from './grid.ts';
 import { BASS_LAYER, BELL_LAYER, HARP_LAYER, LAYER_COUNT, layerIndexForBand } from './layers.ts';
-import { PITCHES, isSoundablePitch, pitchClassOf, scaleStepsBelow } from './scale.ts';
+import { BAND_COUNT, PITCHES, isSoundablePitch, pitchClassOf, scaleStepsBelow } from './scale.ts';
 import {
   arrangeSession,
   playedBy,
@@ -153,22 +154,79 @@ describe('the melody', () => {
     );
   });
 
-  it('never leaps more than seven semitones, except straight after an arpeggio', () => {
+  it('never leaps more than seven semitones, except after an arpeggio or a hand it has forgotten', () => {
     fc.assert(
       fc.property(session, (frames) => {
-        const arranged = arrangeSession(frames);
-        for (const handId of HAND_IDS) {
-          let previous: number | null = null;
-          for (const event of playedBy(arranged, handId)) {
+        /** Each hand's previous melody pitch, as far as the arranger still remembers it. */
+        const previous = new Map<number, number | null>();
+        const lastSeen = new Map<number, number>();
+
+        for (const frame of arrangeSession(frames)) {
+          for (const handId of HAND_IDS) {
+            if (frame.hands.some((hand) => hand.handId === handId)) {
+              lastSeen.set(handId, frame.now);
+              continue;
+            }
+            // A hand missing for `FORGET_AFTER` is dropped, pitch memory and all,
+            // so the first note after a dropout that long may land anywhere. The
+            // margin keeps the claim off the exact boundary, where whether the
+            // hand survived comes down to the last bit of a float.
+            const away = frame.now - (lastSeen.get(handId) ?? -Infinity);
+            if (away > FORGET_AFTER - 1e-6) previous.set(handId, null);
+          }
+
+          for (const event of frame.events) {
             // A sweep ends wherever it ends, so it clears what came before it.
+            if (event.kind === 'arpeggio') previous.set(event.handId, null);
+            if (event.kind !== 'melody') continue;
+            const before = previous.get(event.handId) ?? null;
+            if (before !== null) expect(Math.abs(event.midi - before)).toBeLessThanOrEqual(MAX_MELODY_LEAP);
+            previous.set(event.handId, event.midi);
+          }
+        }
+      }),
+      { numRuns: 400 },
+    );
+  });
+
+  it('holds a blinking hand to the leap rule, however long the frame gaps are', () => {
+    // The exemption above is for hands the arranger has let go of. A hand that
+    // keeps being seen is still bound by the rule, even across a long gap
+    // between frames, which is what stops the exemption swallowing the property.
+    fc.assert(
+      fc.property(
+        fc.array(fc.double({ min: 1 / 120, max: 3, noNaN: true }), { minLength: 2, maxLength: 60 }),
+        fc.array(fc.integer({ min: 0, max: BAND_COUNT - 1 }), { minLength: 2, maxLength: 60 }),
+        (gaps, bands) => {
+          const frames: SessionFrame[] = gaps.map((gap, index) => ({
+            gap,
+            hands: [
+              {
+                handId: 0,
+                speed: 200,
+                dirY: 0,
+                touches: [
+                  {
+                    noteId: index,
+                    bandIndex: bands[index % bands.length],
+                    midi: PITCHES[bands[index % bands.length]],
+                    distance: 3,
+                  },
+                ],
+              },
+            ],
+          }));
+
+          let previous: number | null = null;
+          for (const event of playedBy(arrangeSession(frames), 0)) {
             if (event.kind === 'arpeggio') previous = null;
             if (event.kind !== 'melody') continue;
             if (previous !== null) expect(Math.abs(event.midi - previous)).toBeLessThanOrEqual(MAX_MELODY_LEAP);
             previous = event.midi;
           }
-        }
-      }),
-      { numRuns: 400 },
+        },
+      ),
+      { numRuns: 300 },
     );
   });
 

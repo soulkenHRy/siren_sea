@@ -193,8 +193,10 @@ with [fast-check](https://fast-check.dev):
   arpeggio and bass note is in A minor pentatonic, between G2 and A5, and is never a B — not in a
   note, a voicing or the pad.
 - **The melody holds its shape.** No hand ever plays more than one note per eighth; consecutive
-  notes from one hand are never more than 7 semitones apart, except straight after an arpeggio; and
-  a note on beat 1 or 3 is a chord tone whenever the hand was touching one.
+  notes from one hand are never more than 7 semitones apart, except straight after an arpeggio or
+  after a dropout long enough that the arranger has forgotten the hand; a hand that keeps being
+  seen is held to the rule however long the gaps between frames are; and a note on beat 1 or 3 is a
+  chord tone whenever the hand was touching one.
 - **A sweep is a real arpeggio.** Eight notes on consecutive 16ths, all tones of the chord it began
   on, running the way the hand moves, each 12% quieter than the last, at most one per hand every
   1.3 s, and never over its own tail.

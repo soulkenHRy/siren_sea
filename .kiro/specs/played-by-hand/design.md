@@ -202,10 +202,35 @@ No Vite change was needed: `base: './'` was already set, so the built site works
 `/siren_sea/` sub-path Pages serves it from. That was verified by serving `dist/` under a sub-path
 locally, not assumed.
 
+## The leap property, which was flaky before any of this
+
+Putting `npm test` in front of the deployment made an existing flake load-bearing, so it is fixed
+here. `arranger.test.ts > never leaps more than seven semitones` failed about one run in four — two
+of eight runs at `c802af1`, before this branch, with `src/sea` byte-identical.
+
+The arranger keeps per-hand state for `FORGET_AFTER` (1.3 s) past the last sighting of a hand, so a
+hand that blinks for a frame keeps its previous pitch and stays bound by the 7-semitone rule. Past
+that it is deleted, pitch memory included, and the first note back may land anywhere. The property
+modelled only the arpeggio exemption, so any generated session with a dropout just over 1.3 s was a
+failure — and fast-check duly found one landing within a float's width of the boundary: a hand last
+seen at 0.00833 s and a later frame at 1.30833 s, where the subtraction gives 1.3000000000000003.
+
+The fix is in the test, not the arranger. The behaviour is deliberate and documented in
+`melodic-sea`'s design, and the property was claiming more than the design does:
+
+- The property now walks frames in order, tracks when each hand was last seen, and clears its
+  expected pitch once a hand has been missing for `FORGET_AFTER`. The comparison carries a 1e-6
+  margin, so the claim does not rest on the last bit of a float at the boundary.
+- A companion property keeps the exemption honest: a hand present in every frame is held to the leap
+  rule however long the gaps between frames are, up to 3 s each. Without it, a future change could
+  satisfy the first property by forgetting hands sooner.
+
+Both properties fail if `closeTheLeap` is made to return its input, so they still have teeth. The
+suite then passed 20 runs out of 20.
+
 ## What this does not touch
 
-`src/sea/arranger.ts`, `chords.ts`, `grid.ts` and `field.ts` are unchanged, as is every existing
-property test. `src/vision` is unchanged. There are no new tests: the four changes are a DOM wiring
+`src/sea/arranger.ts`, `chords.ts`, `grid.ts` and `field.ts` are unchanged, and so is `src/vision`.
+The only test change is the one above. Nothing new is unit-tested: the four changes are a DOM wiring
 sequence, CSS, a synth timbre and a CI workflow, and the steering is explicit that hardware-bound
-layers are verified in a browser instead of unit-tested. The browser checks are recorded in
-`tasks.md`.
+layers are verified in a browser instead. The browser checks are recorded in `tasks.md`.

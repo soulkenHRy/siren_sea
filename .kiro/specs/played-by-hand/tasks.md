@@ -49,7 +49,15 @@
   - **Console:** no page errors and no failed requests in any run. The only output is MediaPipe's own startup lines (one of which, "Created TensorFlow Lite XNNPACK delegate for CPU", the library writes to stderr) plus this app's own `console.info` naming the delegate and the deliberate `console.warn` on a fallback
   - _Requirements: 8.1, 8.2, 8.3, 6.6_
 
-- [x] 9. Keep the written rules true
-  - README: the live link at the top, "What works today" and "Run it" describing the camera as wired in, and the deploy section describing the workflow
-  - `npm test` (58 properties) and `npm run typecheck` both pass; `src/sea` and `src/vision` are untouched
-  - _Requirements: 6.7, 7.1, 7.2, 7.3, 7.4, 8.5_
+- [x] 9. Make the deploy gate trustworthy
+  - The leap property failed about one run in four before this branch (two of eight at `c802af1`): it modelled the arpeggio exemption but not the arranger forgetting a hand gone past `FORGET_AFTER`, which clears its pitch memory by design
+  - Fixed in the test, not the arranger: walk the frames, track each hand's last sighting, clear the expected pitch once a hand has been missing that long, with a 1e-6 margin so the claim is not decided by the last bit of a float
+  - Added the other half as its own property: a hand seen in every frame stays bound by the leap rule however long the gaps are, so the exemption cannot swallow the claim
+  - Checked both still fail when `closeTheLeap` is stubbed out, then ran the suite 20 times with no failures
+  - _Requirements: 9.1, 9.2, 9.3, 9.4, 7.4_
+
+- [x] 10. Keep the written rules true
+  - README: the live link at the top, "What works today" and "Run it" describing the camera as wired in, the deploy section describing the workflow, and the leap property's two exemptions
+  - `melodic-sea`'s design records why the leap property was overclaiming, next to the `FORGET_AFTER` rationale it belongs with
+  - `npm test` (59 properties, one more than before: the leap claim is now two) and `npm run typecheck` both pass; `src/sea`'s source and `src/vision` are untouched
+  - _Requirements: 6.7, 7.1, 7.2, 7.3, 8.5_
