@@ -18,7 +18,13 @@ import {
 import { FpsCounter } from './ui/fpsCounter.ts';
 import { PalmOverlay } from './ui/palmOverlay.ts';
 import { SeaRenderer } from './ui/seaRenderer.ts';
-import { MouseHand, type HandSource } from './vision/index.ts';
+import {
+  CameraError,
+  MouseHand,
+  startCameraHands,
+  type CameraProblem,
+  type HandSource,
+} from './vision/index.ts';
 
 function byId<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -32,9 +38,13 @@ const status = byId('status');
 const notice = byId('notice');
 const hud = byId('hud');
 const chordLabel = byId('chord');
+const video = byId<HTMLVideoElement>('camera');
 const overlay = new PalmOverlay(byId<HTMLCanvasElement>('overlay'));
 const renderer = new SeaRenderer(byId<HTMLCanvasElement>('sea'));
 const fps = new FpsCounter(byId('fps'));
+
+/** The fps readout is for developing, so it stays hidden unless ?debug asks for it. */
+const debug = new URLSearchParams(window.location.search).has('debug');
 
 let width = window.innerWidth;
 let height = window.innerHeight;
@@ -55,6 +65,16 @@ window.addEventListener('resize', () => {
   relayoutField(notes, width, height);
 });
 
+/** One short sentence for each way the camera can leave the player on the mouse. */
+const FALLBACK_SENTENCE: Record<CameraProblem, string> = {
+  blocked: 'Camera access was blocked, so your mouse plays the sea.',
+  missing: 'No camera was found, so your mouse plays the sea.',
+  unavailable: 'The camera is busy elsewhere, so your mouse plays the sea.',
+  unsupported: 'This browser cannot open the camera here, so your mouse plays the sea.',
+  'tracking-failed': 'Hand tracking could not start, so your mouse plays the sea.',
+  disconnected: 'The camera stopped, so your mouse plays the sea.',
+};
+
 startButton.addEventListener('click', async () => {
   startButton.disabled = true;
   status.textContent = 'Waking the water…';
@@ -63,14 +83,43 @@ startButton.addEventListener('click', async () => {
     audio = await SeaAudio.start();
   } catch (error) {
     console.warn(error);
-    notice.textContent = 'Sound could not start, so the sea is silent. The notes still move.';
-    notice.hidden = false;
+    say('Sound could not start, so the sea is silent. The notes still move.');
   }
 
-  // The mouse is one hand, with the same data the webcam tracker produces.
-  // Swapping in the camera is one line: await startCameraHands(video).
-  run(new MouseHand());
+  // The camera is the instrument. The start screen stays up through the permission
+  // prompt and the model download, which is most of the wait, then the sea appears.
+  try {
+    const hands = await startCameraHands(video, {
+      onCameraReady: () => document.body.classList.add('camera-on'),
+      onLost: fallBackToMouse,
+    });
+    run(hands);
+  } catch (error) {
+    console.warn(error);
+    fallBackToMouse(error instanceof CameraError ? error.problem : 'tracking-failed');
+  }
 });
+
+/**
+ * The pointer takes over whenever the camera cannot: at start, or later if
+ * tracking dies mid-session. Every failure path ends here, so the page is never
+ * left on the start screen with nothing to press.
+ */
+function fallBackToMouse(problem: CameraProblem): void {
+  document.body.classList.remove('camera-on');
+  say(FALLBACK_SENTENCE[problem]);
+  run(new MouseHand());
+}
+
+/** Sentences already shown are kept, so a silent sea still says so after a camera failure. */
+const said: string[] = [];
+
+function say(sentence: string): void {
+  if (said.includes(sentence)) return;
+  said.push(sentence);
+  notice.textContent = said.join(' ');
+  notice.hidden = false;
+}
 
 function run(next: HandSource): void {
   const firstRun = source === null;
@@ -119,7 +168,7 @@ function frame(now: number): void {
 
     renderer.draw(notes, waves, elapsed);
     overlay.draw(hands);
-    fps.tick(now, source);
+    if (debug) fps.tick(now, source);
     updateChord();
   }
 

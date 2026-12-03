@@ -10,6 +10,7 @@
   </head>
   <body>
     <video id="camera" class="camera" playsinline muted></video>
+    <div id="veil" class="veil" aria-hidden="true"></div>
     <canvas id="sea" class="sea" aria-hidden="true"></canvas>
     <canvas id="overlay" class="overlay" aria-hidden="true"></canvas>
     <div id="fps" class="fps" hidden></div>
@@ -23,7 +24,7 @@
       <h1>Siren Sea</h1>
       <p class="tagline">Sweep your hands through a sea of glowing notes.</p>
       <button id="start" class="start" type="button">Start</button>
-      <p class="hint">Move your mouse to play. Sound starts when you click.</p>
+      <p class="hint">Raise your hands in front of the camera. No camera? Your mouse works too.</p>
       <p id="status" class="status" role="status" aria-live="polite"></p>
     </main>
     <script type="module" src="/src/main.ts"></script>

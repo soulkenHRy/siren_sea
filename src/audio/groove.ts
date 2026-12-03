@@ -162,8 +162,10 @@ export class Groove {
       }
     }
 
-    // Sub-bass root, an octave below the voicing.
-    const subEnv = swell(0.12);
+    // Sub-bass root, an octave below the voicing. Kept low: the pad holds this
+    // note continuously, and when it was louder it masked the sea floor's bass,
+    // which sounds the same pitch class and only for a moment.
+    const subEnv = swell(0.05);
     const sub = ctx.createOscillator();
     sub.type = 'sine';
     sub.frequency.value = midiToFreq(chord.notes[0] - 12);

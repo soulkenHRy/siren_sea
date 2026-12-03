@@ -31,7 +31,10 @@ body {
   user-select: none;
 }
 
-/* Full-screen webcam, mirrored like a selfie view. */
+/* Full-screen webcam, mirrored like a selfie view.
+   A lit room through a webcam is far brighter than the sea, so the image is
+   dimmed, drained of colour and pushed towards blue before it is shown: the
+   player should read as a figure down in the water, not as a face on a call. */
 .camera {
   position: fixed;
   inset: 0;
@@ -39,11 +42,35 @@ body {
   height: 100%;
   object-fit: cover;
   transform: scaleX(-1);
+  filter: brightness(0.26) saturate(0.3) contrast(1.15) hue-rotate(-12deg);
   opacity: 0;
   transition: opacity 400ms ease;
 }
 
 .camera-on .camera {
+  opacity: 1;
+}
+
+/* Deep water over the player: a blue-teal wash and a vignette that swallows the
+   edges. Translucent, and under the sea canvas, so the notes still add light
+   over it and the water is never painted out. */
+.veil {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 85% 75% at 50% 45%,
+      rgb(4 12 24 / 15%) 0%,
+      rgb(3 10 22 / 55%) 58%,
+      rgb(1 4 10 / 92%) 100%
+    ),
+    linear-gradient(180deg, rgb(10 48 64 / 42%) 0%, rgb(5 18 36 / 58%) 100%);
+  opacity: 0;
+  transition: opacity 400ms ease;
+  pointer-events: none;
+}
+
+.camera-on .veil {
   opacity: 1;
 }
 
