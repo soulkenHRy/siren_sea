@@ -196,6 +196,14 @@ notes on one eighth, leap further than seven semitones, and start an arpeggio ov
 just played. The property tests found all three from one generated dropout, which is the argument
 for generating hostile input rather than typical input.
 
+Past `FORGET_AFTER` the hand really is gone, pitch memory included, so its first note back may land
+anywhere: the leap rule binds a hand the arranger is still holding, not one it has let go of. The
+leap property originally claimed the stronger thing, and failed roughly one run in four once a
+generated session put a dropout within a float's width of 1.3 s. It now models the amnesia, with a
+companion property pinning down the other half — a hand that keeps being seen stays bound by the
+rule however long the gaps between frames are — so the exemption cannot swallow the claim. See
+`.kiro/specs/played-by-hand/design.md`.
+
 ## Chords
 
 `src/sea/chords.ts` holds the progression, because the arranger needs it and `src/sea` may not
@@ -274,7 +282,7 @@ real field, over many frames.
 | --- | --- |
 | Every emitted note is pentatonic and within G2..A5 | `arranger.test.ts` |
 | A melody note on beat 1 or 3 is a chord tone whenever one was touched | `arranger.test.ts` |
-| One hand's consecutive melody notes are ≤ 7 semitones apart, except across an arpeggio | `arranger.test.ts` |
+| One hand's consecutive melody notes are ≤ 7 semitones apart, except across an arpeggio or a dropout past `FORGET_AFTER` | `arranger.test.ts` |
 | At most one melody note per hand per eighth | `arranger.test.ts` |
 | Arpeggios: 8 notes, consecutive steps, all chord tones, monotonic in the sweep's direction, each 12% quieter, ≤ 1 per hand per 1.3 s | `arranger.test.ts` |
 | Bass only on quarter beats, only the chord's bass pitch, at most one per beat | `arranger.test.ts` |

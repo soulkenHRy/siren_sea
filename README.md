@@ -1,7 +1,12 @@
 # Siren Sea
 
+### ▶ Play it: [soulkenhry.github.io/siren_sea](https://soulkenhry.github.io/siren_sea/)
+
 A browser instrument for the Kiroween hackathon. Your webcam becomes a sea of glowing musical
 notes, and you play it by sweeping your hands through the water.
+
+Press **Start**, allow the camera, and raise your hands. Up to four hands are tracked, so two people
+can play together. Without a camera, the mouse plays the sea instead.
 
 Everything runs in the browser. There is no backend, and the video never leaves your device.
 
@@ -20,39 +25,56 @@ Everything runs in the browser. There is no backend, and the video never leaves 
   on the beat, the shallows ring bells off the beat, and a hand that plays for two bars takes a
   breath.
 - Four voices by depth, top to bottom: **glass bells, harp, drowned "ooh" voices, bass**, all
-  synthesised from stacks of sines with Web Audio. There are no audio files.
+  synthesised from stacks of sines with Web Audio. There are no audio files. The bass is a soft
+  pluck whose upper partials sit between 200 Hz and 1 kHz, which is the part of the spectrum a
+  laptop speaker can reproduce, so the sea floor is audible rather than a rumble you have to
+  imagine.
 - Everything snaps to a **16th-note grid at 90 BPM**.
 - A tempo-synced echo and a cave-sized reverb over everything, and a quiet backing groove of soft
   kick and shaker under a pad moving through **Am7, Fmaj7, Cadd9, Gsus2** that never stops.
 - Sound starts when you press **Start**, as browsers require.
 
-**The hands that play it.** The tracking layer underneath:
+**The hands that play it.** The webcam is the instrument's input:
 
 - Up to **4 hands** tracked with [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker),
   running in a Web Worker so tracking never stutters the animation.
 - For each hand: a stable id, palm center, index fingertip, and speed, all in screen pixels.
-- The **mouse acts as one hand** with the same data when there is no camera.
+- The start screen stays up with **"Waking the water…"** while the camera opens and the model
+  downloads, and the sea appears once tracking is ready.
+- The **mouse acts as one hand** with the same data whenever the camera cannot play: blocked,
+  missing, busy, unsupported, or lost mid-session. The page says which in one line and keeps going.
 
-Right now the sea is played by the **mouse**, and the webcam hands are the next step: both are a
-`HandSource`, so switching over is one line in `src/main.ts`. The plans, as requirements, design
-and tasks, are in [`.kiro/specs/sea-and-sound/`](.kiro/specs/sea-and-sound) for the sea itself and
-[`.kiro/specs/melodic-sea/`](.kiro/specs/melodic-sea) for the way it makes music.
+**The look.** The webcam is dimmed, drained of colour, tinted blue-teal and vignetted, so the player
+reads as a dim figure under deep water at night and the notes stay the brightest thing on screen.
+Measured against a bright test pattern, the treatment takes the camera's mean luminance from 0.40 to
+0.05, while a sounding note peaks at 0.99.
+
+The plans, as requirements, design and tasks, are in
+[`.kiro/specs/sea-and-sound/`](.kiro/specs/sea-and-sound) for the sea itself,
+[`.kiro/specs/melodic-sea/`](.kiro/specs/melodic-sea) for the way it makes music, and
+[`.kiro/specs/played-by-hand/`](.kiro/specs/played-by-hand) for the hands, the look and the deploy.
 
 ## Run it
 
-Needs Node 22.12+ (or 24+).
+The quickest way to play is the [live site](https://soulkenhry.github.io/siren_sea/). To run it
+locally you need Node 22.12+ (or 24+).
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the printed URL (http://localhost:5173), click **Start**, and sweep the mouse across the
-screen. Sound only begins on that click, because browsers refuse to start audio before a gesture.
+Open the printed URL (http://localhost:5173), click **Start**, allow the camera, and raise your
+hands. Sound only begins on that click, because browsers refuse to start audio before a gesture.
 
-The camera is not wired to the sea yet, so this stage needs no permission. Once it is, browsers
-only grant camera access on `localhost` or over HTTPS, and the first start downloads the hand
-model (about 7.8 MB) from Google's model host, which the browser then caches.
+Two things to expect on the first start: the browser asks for the camera, and the hand model (about
+7.8 MB) downloads from Google's model host, which the browser then caches. The start screen stays up
+with a status line until both are done. Browsers only grant camera access on `localhost` or over
+HTTPS, which is why the live site is on GitHub Pages.
+
+If you deny the camera, have none, or it is busy elsewhere, the sea is played by the **mouse** and
+the page says so. Add `?debug` to the URL for a frames-per-second readout, including the tracking
+rate.
 
 | Command | What it does |
 | --- | --- |
@@ -151,7 +173,7 @@ Four details worth knowing if you change this layer:
 - **Light waits for sound.** Quantising delays a note by up to 167 ms, so `main.ts` holds its flare
   back until the audio clock reaches the scheduled time. Flaring on touch puts the light early.
 - **The canvas is never cleared and never opaque.** Each frame erases a third of the last one, which
-  leaves a wake and lets the webcam show through once it is behind the sea.
+  leaves a wake and lets the darkened webcam show through behind the sea.
 
 ## Tests
 
@@ -171,8 +193,10 @@ with [fast-check](https://fast-check.dev):
   arpeggio and bass note is in A minor pentatonic, between G2 and A5, and is never a B — not in a
   note, a voicing or the pad.
 - **The melody holds its shape.** No hand ever plays more than one note per eighth; consecutive
-  notes from one hand are never more than 7 semitones apart, except straight after an arpeggio; and
-  a note on beat 1 or 3 is a chord tone whenever the hand was touching one.
+  notes from one hand are never more than 7 semitones apart, except straight after an arpeggio or
+  after a dropout long enough that the arranger has forgotten the hand; a hand that keeps being
+  seen is held to the rule however long the gaps between frames are; and a note on beat 1 or 3 is a
+  chord tone whenever the hand was touching one.
 - **A sweep is a real arpeggio.** Eight notes on consecutive 16ths, all tones of the chord it began
   on, running the way the hand moves, each 12% quieter than the last, at most one per hand every
   1.3 s, and never over its own tail.
@@ -194,7 +218,16 @@ with [fast-check](https://fast-check.dev):
 
 ## Deploy
 
-The build is a static site, so any static host works.
+Every push to `main` runs [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), which
+installs with `npm ci`, runs `npm test`, builds, and publishes `dist/` to GitHub Pages at
+[soulkenhry.github.io/siren_sea](https://soulkenhry.github.io/siren_sea/). Tests and the build come
+before the upload, so a failure deploys nothing and the live site keeps the last good version. The
+workflow can also be run by hand from the Actions tab.
+
+Deploying from Actions needs the repository's Pages source set to **GitHub Actions** (Settings →
+Pages), which is a one-time setting.
+
+The build is a static site, so any other static host works too.
 
 ```bash
 npm run build   # writes dist/
@@ -213,15 +246,6 @@ Two things to check on the host:
 
 No special headers are needed. The site does not use `SharedArrayBuffer`, so cross-origin
 isolation (`COOP`/`COEP`) is not required.
-
-### GitHub Pages
-
-```bash
-npm run build
-npx gh-pages -d dist
-```
-
-Or commit `dist/` to a `gh-pages` branch, or upload it with the `actions/deploy-pages` workflow.
 
 ## Requirements
 

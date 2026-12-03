@@ -176,43 +176,48 @@ export function playVoice(vc: VoiceContext, freq: number, velocity: number, time
 }
 
 /**
- * Bottom layer: the bass the sea floor answers the chord with. A sine with a
- * little second harmonic, short attack, out of the way in three quarters of a
- * second. The old boom swept its pitch downwards and sounded like a drum.
+ * Bottom layer: the bass the sea floor answers the chord with. A soft plucked
+ * tone — the fundamental with partials 2 to 5 over it, each decaying faster
+ * than the last, through a lowpass open to 1.2 kHz.
+ *
+ * It used to be a sine with a 16% second harmonic under a 520 Hz lowpass. The
+ * bass notes are 98 to 131 Hz, mostly the pitch the pad's lowest voice already
+ * holds, and a laptop speaker reproduces almost nothing down there: a recording
+ * of the sea floor being played measured under 2 dB above the backing alone in
+ * every band, so a quarter of the screen was inaudible. The partials put the
+ * note's attack between 200 Hz and 1 kHz, where small speakers work and where
+ * the pad is thin, and they are gone within half a second, which leaves a pluck
+ * rather than a drone.
  */
 export function playBass(vc: VoiceContext, freq: number, velocity: number, time: number): void {
   const { ctx, out } = vc;
-  const attack = 0.008;
-  const decay = 0.75;
+  const partials: readonly Partial[] = [
+    [1, 1, 0.8],
+    [2, 0.9, 0.55],
+    [3, 0.6, 0.4],
+    [4, 0.35, 0.3],
+    [5, 0.22, 0.2],
+  ];
 
+  // High enough to pass the 5th partial of the top bass note (C3, 131 Hz),
+  // low enough that nothing up in the melody's range comes with it.
   const round = ctx.createBiquadFilter();
   round.type = 'lowpass';
-  round.frequency.value = 520;
+  round.frequency.value = 1200;
+  round.Q.value = 0.7;
   round.connect(out);
 
-  const amp = envelope(ctx, time, 0.8 * velocity, attack, decay);
-  amp.connect(round);
-
-  for (const [ratio, level] of [
-    [1, 1],
-    [2, 0.16],
-  ] as const) {
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.value = freq * ratio;
-    const gain = ctx.createGain();
-    gain.gain.value = level;
-    osc.connect(gain).connect(amp);
-    osc.start(time);
-    osc.stop(time + attack + decay + 0.2);
-  }
+  const body = ctx.createGain();
+  body.gain.value = 0.8 * velocity;
+  body.connect(round);
+  const longest = stack({ ...vc, out: body }, partials, freq, time);
 
   setTimeout(
     () => {
-      amp.disconnect();
+      body.disconnect();
       round.disconnect();
     },
-    (attack + decay + 0.6) * 1000,
+    (longest + 0.4) * 1000,
   );
 }
 
