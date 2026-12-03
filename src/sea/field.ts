@@ -230,6 +230,20 @@ export function driftTarget(note: Note, time: number): { x: number; y: number } 
   };
 }
 
+/**
+ * One hand reaching one note, this frame.
+ *
+ * Which hand did the touching is the arranger's business: its rules are all per
+ * hand, and "the touched note nearest the palm" needs the distance. The field
+ * reports the fact and leaves the loudness and the choice to the arranger.
+ */
+export interface Touch {
+  readonly note: Note;
+  readonly wave: Wave;
+  /** Distance in pixels from the palm to the note. */
+  readonly distance: number;
+}
+
 export interface StepOptions {
   /** Seconds since the previous frame. */
   readonly dt: number;
@@ -238,8 +252,8 @@ export interface StepOptions {
   readonly waves: readonly Wave[];
   readonly width: number;
   readonly height: number;
-  /** Called once per note per frame, for each note a hand touched. */
-  readonly onTouch?: (note: Note, velocity: number) => void;
+  /** Called once per hand per note per frame, for every note a hand reached. */
+  readonly onTouch?: (touch: Touch) => void;
 }
 
 /**
@@ -252,8 +266,6 @@ export function stepField(notes: readonly Note[], options: StepOptions): void {
 
   for (const note of notes) {
     const target = driftTarget(note, time);
-    // The loudest touch this frame wins, so two hands on one note play it once.
-    let touchVelocity = 0;
 
     for (const wave of waves) {
       const dx = note.x - wave.x;
@@ -272,11 +284,9 @@ export function stepField(notes: readonly Note[], options: StepOptions): void {
 
       // Sounding takes a closer pass than pushing does.
       if (distance < note.radius + 26 + pushRadiusForSpeed(wave.speed) * 0.3) {
-        touchVelocity = Math.max(touchVelocity, velocityForSpeed(wave.speed));
+        onTouch?.({ note, wave, distance });
       }
     }
-
-    if (touchVelocity > 0) onTouch?.(note, touchVelocity);
 
     note.vx += (target.x - note.x) * note.springK * dt;
     note.vy += (target.y - note.y) * note.springK * dt;
@@ -315,4 +325,23 @@ export function stepField(notes: readonly Note[], options: StepOptions): void {
 export function ignite(note: Note, velocity: number): void {
   note.excitement = Math.min(1, 0.55 + velocity * 0.6);
   note.ripple = 0;
+}
+
+/**
+ * The note of a given pitch closest to a point, or null when no note holds that
+ * pitch. A harmony, bass or arpeggio note has no touched note of its own, so
+ * this is how the sea still lights where it sounds.
+ */
+export function nearestNoteWithPitch(notes: readonly Note[], midi: number, x: number, y: number): Note | null {
+  let best: Note | null = null;
+  let bestDistance = Infinity;
+  for (const note of notes) {
+    if (note.midi !== midi) continue;
+    const distance = Math.hypot(note.x - x, note.y - y);
+    if (distance < bestDistance) {
+      best = note;
+      bestDistance = distance;
+    }
+  }
+  return best;
 }

@@ -6,9 +6,10 @@
  * is created inside the Start button's click handler and not before.
  */
 
+import { chordAtStep } from '../sea/chords.ts';
 import { SIXTEENTH } from '../sea/grid.ts';
 import { LAYERS } from '../sea/layers.ts';
-import { Groove, chordAtStep } from './groove.ts';
+import { Groove } from './groove.ts';
 import { VOICE_PLAYERS, type VoiceContext } from './voices.ts';
 
 /** Echo length: a dotted eighth at 90 BPM, so its repeats land on the grid. */
@@ -28,9 +29,10 @@ function makeNoiseBuffer(ctx: AudioContext): AudioBuffer {
 
 /**
  * A synthetic impulse response: decaying noise plus a handful of early
- * reflections. Long and dark, like a flooded cave.
+ * reflections. Dark, like a flooded cave, but shorter than the first version:
+ * a melody and a running arpeggio into a 4.6 s tail was a wash.
  */
-function makeReverbImpulse(ctx: AudioContext, seconds = 4.6, decay = 2.4): AudioBuffer {
+function makeReverbImpulse(ctx: AudioContext, seconds = 3, decay = 2.8): AudioBuffer {
   const length = Math.floor(ctx.sampleRate * seconds);
   const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
 
@@ -39,8 +41,9 @@ function makeReverbImpulse(ctx: AudioContext, seconds = 4.6, decay = 2.4): Audio
     let low = 0;
     for (let i = 0; i < length; i += 1) {
       const white = Math.random() * 2 - 1;
-      // One-pole lowpass: trims the fizz, so the tail sounds like stone not static.
-      low += (white - low) * 0.22;
+      // One-pole lowpass: trims the fizz, so the tail sounds like stone not
+      // static. Heavier than before, which is what makes the room darker.
+      low += (white - low) * 0.12;
       data[i] = low * (1 - i / length) ** decay;
     }
     // Early reflections, offset per channel for width.
@@ -86,7 +89,7 @@ export class SeaAudio {
     reverbCut.type = 'highpass';
     reverbCut.frequency.value = 160;
     const reverbReturn = ctx.createGain();
-    reverbReturn.gain.value = 0.9;
+    reverbReturn.gain.value = 0.55;
     this.reverbInput = ctx.createGain();
     this.reverbInput.connect(convolver).connect(reverbCut).connect(reverbReturn).connect(this.master);
 
@@ -94,7 +97,7 @@ export class SeaAudio {
     const delay = ctx.createDelay(2);
     delay.delayTime.value = ECHO_TIME;
     const feedback = ctx.createGain();
-    feedback.gain.value = 0.44;
+    feedback.gain.value = 0.3;
     const echoTone = ctx.createBiquadFilter();
     echoTone.type = 'lowpass';
     echoTone.frequency.value = 2400;
@@ -102,14 +105,14 @@ export class SeaAudio {
     echoCut.type = 'highpass';
     echoCut.frequency.value = 260;
     const echoReturn = ctx.createGain();
-    echoReturn.gain.value = 0.62;
+    echoReturn.gain.value = 0.4;
     const echoInput = ctx.createGain();
     echoInput.connect(delay);
     delay.connect(echoTone).connect(echoCut).connect(feedback).connect(delay);
     echoCut.connect(echoReturn).connect(this.master);
     // Repeats drift off into the cave as they fade.
     const echoToReverb = ctx.createGain();
-    echoToReverb.gain.value = 0.5;
+    echoToReverb.gain.value = 0.3;
     echoCut.connect(echoToReverb).connect(this.reverbInput);
 
     // One bus per depth layer, each with its own echo and reverb sends.
@@ -174,7 +177,7 @@ export class SeaAudio {
   /**
    * Sounds one note.
    *
-   * @param layerIndex depth layer, 0 for booms at the bottom to 3 for bells at the top
+   * @param layerIndex which voice: 0 bass, 1 drowned voices, 2 harp, 3 bells
    * @param freq pitch in hertz
    * @param velocity loudness, 0..1
    * @param timelineTime seconds since the origin; already quantised to the grid

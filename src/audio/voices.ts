@@ -3,7 +3,8 @@
  * filters and noise. There are no audio files.
  *
  * Each voice schedules itself at an absolute AudioContext time and tears its
- * own nodes down once the tail has faded.
+ * own nodes down once the tail has faded. All four are additive: a stack of
+ * sines with separate envelopes. That is deliberate — see `playHarp`.
  */
 
 /** Gain nodes cannot ramp to zero exponentially, so fades end just above it. */
@@ -13,7 +14,7 @@ export interface VoiceContext {
   readonly ctx: BaseAudioContext;
   /** Where this voice sends its output: the bus for its depth layer. */
   readonly out: AudioNode;
-  /** Shared white-noise buffer, used for mallet ticks and drum skins. */
+  /** Shared white-noise buffer, used for the bell's mallet tick. */
   readonly noise: AudioBuffer;
 }
 
@@ -35,187 +36,187 @@ function noiseBurst({ ctx, noise }: VoiceContext, time: number, duration: number
   return source;
 }
 
-/** Top layer: glass bells. Inharmonic partials over a long shimmer. */
-export function playBell(vc: VoiceContext, freq: number, velocity: number, time: number): void {
-  const { ctx, out } = vc;
-  /** Ratio to the fundamental, relative amplitude, decay in seconds. */
-  const partials: readonly (readonly [number, number, number])[] = [
-    [1, 1, 3.4],
-    [2, 0.38, 2.6],
-    [2.76, 0.3, 2],
-    [5.4, 0.12, 1.1],
-    [8.2, 0.06, 0.7],
-  ];
+/**
+ * Ratio to the fundamental, relative amplitude, and decay in seconds.
+ * A partial that fades faster than the fundamental is what makes a tone bright
+ * at its attack and dark in its tail.
+ */
+type Partial = readonly [ratio: number, amplitude: number, decay: number];
 
-  const body = ctx.createGain();
-  body.gain.value = 0.16 * velocity;
-  body.connect(out);
-
+/** Stacks partials on one body gain and returns the longest decay. */
+function stack(vc: VoiceContext, partials: readonly Partial[], freq: number, time: number, detuneCents = 0): number {
+  const { ctx } = vc;
   let longest = 0;
-  for (const [ratio, amp, decay] of partials) {
+  for (const [ratio, amplitude, decay] of partials) {
     const osc = ctx.createOscillator();
     osc.type = 'sine';
     osc.frequency.value = freq * ratio;
-    // A touch of detune stops stacked strikes phasing into one flat tone.
-    osc.detune.value = (Math.random() - 0.5) * 6;
-    osc.connect(envelope(ctx, time, amp, 0.003, decay)).connect(body);
+    if (detuneCents !== 0) osc.detune.value = (Math.random() - 0.5) * detuneCents;
+    osc.connect(envelope(ctx, time, amplitude, 0.004, decay)).connect(vc.out);
     osc.start(time);
     osc.stop(time + decay + 0.1);
     longest = Math.max(longest, decay);
   }
+  return longest;
+}
 
-  // Mallet tick: a very short band of noise.
+/** Top layer: glass bells. Four partials over a long shimmer. */
+export function playBell(vc: VoiceContext, freq: number, velocity: number, time: number): void {
+  const { ctx, out } = vc;
+  const partials: readonly Partial[] = [
+    [1, 1, 2.6],
+    [2, 0.35, 1.9],
+    [3, 0.14, 1.3],
+    [4.2, 0.05, 0.9],
+  ];
+
+  const body = ctx.createGain();
+  body.gain.value = 0.17 * velocity;
+  body.connect(out);
+  // A touch of detune stops stacked strikes phasing into one flat tone.
+  const longest = stack({ ...vc, out: body }, partials, freq, time, 6);
+
+  // Mallet tick: a very short band of noise, just enough to articulate the hit.
   const tick = ctx.createBiquadFilter();
   tick.type = 'bandpass';
   tick.frequency.value = Math.min(9000, freq * 4);
   tick.Q.value = 1.2;
-  noiseBurst(vc, time, 0.02).connect(tick).connect(envelope(ctx, time, 0.07 * velocity, 0.001, 0.05)).connect(out);
+  noiseBurst(vc, time, 0.02).connect(tick).connect(envelope(ctx, time, 0.05 * velocity, 0.001, 0.05)).connect(out);
 
   setTimeout(() => body.disconnect(), (longest + 0.4) * 1000);
 }
 
 /**
- * Upper-middle layer: a harp-like pluck, as a Karplus-Strong string. A burst of
- * noise circulates through a delay the length of one period, losing its high
- * frequencies on each pass, which is what makes a plucked string.
+ * Upper-middle layer: the harp. Six harmonics, the higher ones decaying faster,
+ * which is the bright attack and dark tail of a plucked string.
+ *
+ * This was a Karplus-Strong string: a noise burst circulating through a delay
+ * one period long, so the pitch *was* the loop length. A `DelayNode` inside a
+ * feedback loop is subject to a minimum delay of one render quantum, 128
+ * samples, because the graph has to be cut somewhere to be computable. At
+ * 48 kHz that floor is 2.67 ms, one period of 375 Hz, so every pitch above
+ * about F#4 asked for a shorter loop than it could have, got 128 samples, and
+ * came out at the same wrong pitch. Additive synthesis has no loop and no
+ * minimum: the pitch is whatever the oscillators are set to.
  */
-export function playPluck(vc: VoiceContext, freq: number, velocity: number, time: number): void {
+export function playHarp(vc: VoiceContext, freq: number, velocity: number, time: number): void {
   const { ctx, out } = vc;
-  const decay = 1.9;
+  const partials: readonly Partial[] = [
+    [1, 1, 1.7],
+    [2, 0.5, 1.1],
+    [3, 0.28, 0.72],
+    [4, 0.15, 0.46],
+    [5, 0.08, 0.29],
+    [6, 0.04, 0.18],
+  ];
 
-  const exciterTone = ctx.createBiquadFilter();
-  exciterTone.type = 'lowpass';
-  exciterTone.frequency.value = Math.min(6000, freq * 8);
+  const body = ctx.createGain();
+  body.gain.value = 0.2 * velocity;
+  body.connect(out);
+  const longest = stack({ ...vc, out: body }, partials, freq, time);
 
-  const delay = ctx.createDelay(0.05);
-  delay.delayTime.value = 1 / Math.max(40, freq);
-
-  const damper = ctx.createBiquadFilter();
-  damper.type = 'lowpass';
-  damper.frequency.value = Math.min(7000, freq * 6);
-
-  const feedback = ctx.createGain();
-  feedback.gain.value = 0.88;
-
-  const body = ctx.createBiquadFilter();
-  body.type = 'lowpass';
-  body.frequency.value = 4200;
-
-  const amp = envelope(ctx, time, 0.5 * velocity, 0.004, decay);
-
-  noiseBurst(vc, time, 0.012).connect(exciterTone).connect(delay);
-  delay.connect(damper).connect(feedback).connect(delay);
-  delay.connect(body).connect(amp).connect(out);
-
-  setTimeout(() => {
-    feedback.gain.value = 0;
-    amp.disconnect();
-    delay.disconnect();
-  }, (decay + 0.4) * 1000);
+  setTimeout(() => body.disconnect(), (longest + 0.4) * 1000);
 }
 
-/** Lower-middle layer: drowned "ooh" voices, shaped by two vowel formants. */
+/**
+ * Lower-middle layer: drowned voices. A sine with two quiet harmonics, swelling
+ * in slowly under a vibrato that only arrives once the note has settled.
+ *
+ * It was three detuned sawtooths through vowel formants, which buzzed: a saw
+ * carries every harmonic, and the formant peaks could not hide the ones between.
+ */
 export function playVoice(vc: VoiceContext, freq: number, velocity: number, time: number): void {
   const { ctx, out } = vc;
-  const attack = 0.4;
+  const attack = 0.18;
   const decay = 2.6;
-  const until = time + attack + decay + 0.1;
+  const until = time + attack + decay + 0.2;
 
-  const sum = ctx.createGain();
-  sum.gain.value = 0.33;
+  const amp = envelope(ctx, time, 0.3 * velocity, attack, decay);
+  // Soft rather than dull: enough top to hear the pitch, no edge.
+  const warmth = ctx.createBiquadFilter();
+  warmth.type = 'lowpass';
+  warmth.frequency.value = 2600;
+  amp.connect(warmth).connect(out);
 
+  // Breath arrives after the note does: vibrato from 0.3 s, never before.
   const vibrato = ctx.createOscillator();
   vibrato.type = 'sine';
-  vibrato.frequency.value = 4.3 + Math.random() * 0.8;
-  const vibratoDepth = ctx.createGain();
-  vibratoDepth.gain.setValueAtTime(0, time);
-  vibratoDepth.gain.linearRampToValueAtTime(8, time + attack + 0.4);
-  vibrato.connect(vibratoDepth);
+  vibrato.frequency.value = 4.4 + Math.random() * 0.7;
+  const depth = ctx.createGain();
+  depth.gain.setValueAtTime(0, time);
+  depth.gain.setValueAtTime(0, time + 0.3);
+  depth.gain.linearRampToValueAtTime(7, time + 0.9);
+  vibrato.connect(depth);
   vibrato.start(time);
   vibrato.stop(until);
 
-  for (const cents of [-9, 0, 9]) {
+  for (const [ratio, level] of [
+    [1, 1],
+    [2, 0.25],
+    [3, 0.06],
+  ] as const) {
     const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.value = freq;
-    osc.detune.value = cents;
-    vibratoDepth.connect(osc.detune);
-    osc.connect(sum);
+    osc.type = 'sine';
+    osc.frequency.value = freq * ratio;
+    depth.connect(osc.detune);
+    const gain = ctx.createGain();
+    gain.gain.value = level;
+    osc.connect(gain).connect(amp);
     osc.start(time);
     osc.stop(until);
   }
 
-  const dull = ctx.createBiquadFilter();
-  dull.type = 'lowpass';
-  dull.frequency.value = 1700;
-  sum.connect(dull);
-
-  const amp = envelope(ctx, time, 0.19 * velocity, attack, decay);
-  /** Centre frequency, Q, and level of each vowel formant. */
-  const formants: readonly (readonly [number, number, number])[] = [
-    [320, 6, 1],
-    [780, 9, 0.42],
-    [2500, 12, 0.06],
-  ];
-  for (const [centre, q, level] of formants) {
-    const band = ctx.createBiquadFilter();
-    band.type = 'bandpass';
-    band.frequency.value = centre;
-    band.Q.value = q;
-    const mix = ctx.createGain();
-    mix.gain.value = level;
-    dull.connect(band).connect(mix).connect(amp);
-  }
-  // A little raw tone keeps the pitch legible under the formants.
-  const through = ctx.createGain();
-  through.gain.value = 0.12;
-  dull.connect(through).connect(amp);
-  amp.connect(out);
-
-  setTimeout(() => {
-    amp.disconnect();
-    sum.disconnect();
-    dull.disconnect();
-  }, (attack + decay + 0.5) * 1000);
+  setTimeout(
+    () => {
+      amp.disconnect();
+      warmth.disconnect();
+    },
+    (attack + decay + 0.6) * 1000,
+  );
 }
 
-/** Bottom layer: a deep tuned drum boom. */
-export function playBoom(vc: VoiceContext, freq: number, velocity: number, time: number): void {
+/**
+ * Bottom layer: the bass the sea floor answers the chord with. A sine with a
+ * little second harmonic, short attack, out of the way in three quarters of a
+ * second. The old boom swept its pitch downwards and sounded like a drum.
+ */
+export function playBass(vc: VoiceContext, freq: number, velocity: number, time: number): void {
   const { ctx, out } = vc;
-  const decay = 1.9;
+  const attack = 0.008;
+  const decay = 0.75;
 
   const round = ctx.createBiquadFilter();
   round.type = 'lowpass';
-  round.frequency.value = 900;
+  round.frequency.value = 520;
   round.connect(out);
 
-  // Pitched body with a fast downward sweep: the thump.
-  const body = ctx.createOscillator();
-  body.type = 'sine';
-  body.frequency.setValueAtTime(freq * 2.4, time);
-  body.frequency.exponentialRampToValueAtTime(freq * 0.995, time + 0.11);
-  body.connect(envelope(ctx, time, 0.85 * velocity, 0.005, decay)).connect(round);
-  body.start(time);
-  body.stop(time + decay + 0.1);
+  const amp = envelope(ctx, time, 0.8 * velocity, attack, decay);
+  amp.connect(round);
 
-  // Sub octave, for weight.
-  const sub = ctx.createOscillator();
-  sub.type = 'sine';
-  sub.frequency.value = freq * 0.5;
-  sub.connect(envelope(ctx, time, 0.42 * velocity, 0.02, decay + 0.5)).connect(round);
-  sub.start(time);
-  sub.stop(time + decay + 0.7);
+  for (const [ratio, level] of [
+    [1, 1],
+    [2, 0.16],
+  ] as const) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = freq * ratio;
+    const gain = ctx.createGain();
+    gain.gain.value = level;
+    osc.connect(gain).connect(amp);
+    osc.start(time);
+    osc.stop(time + attack + decay + 0.2);
+  }
 
-  // Skin impact.
-  const skin = ctx.createBiquadFilter();
-  skin.type = 'lowpass';
-  skin.frequency.value = 450;
-  noiseBurst(vc, time, 0.05).connect(skin).connect(envelope(ctx, time, 0.22 * velocity, 0.002, 0.07)).connect(round);
-
-  setTimeout(() => round.disconnect(), (decay + 1.2) * 1000);
+  setTimeout(
+    () => {
+      amp.disconnect();
+      round.disconnect();
+    },
+    (attack + decay + 0.6) * 1000,
+  );
 }
 
 export type VoicePlayer = (vc: VoiceContext, freq: number, velocity: number, time: number) => void;
 
 /** Indexed by depth layer: 0 is the bottom of the screen, 3 the top. */
-export const VOICE_PLAYERS: readonly VoicePlayer[] = [playBoom, playVoice, playPluck, playBell];
+export const VOICE_PLAYERS: readonly VoicePlayer[] = [playBass, playVoice, playHarp, playBell];

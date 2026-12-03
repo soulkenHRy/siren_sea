@@ -69,3 +69,50 @@ export function isOnGrid(time: number, stepSeconds = SIXTEENTH): boolean {
 export function stepInBar(step: number): number {
   return ((step % STEPS_PER_BAR) + STEPS_PER_BAR) % STEPS_PER_BAR;
 }
+
+/** 16th steps per eighth note, and per quarter-note beat. */
+export const STEPS_PER_EIGHTH = 2;
+const STEPS_PER_BEAT = 4;
+
+/** Seconds per eighth note: the rate the melody is drawn at. */
+export const EIGHTH = SIXTEENTH * STEPS_PER_EIGHTH;
+
+/** True when a step is an eighth note. Eighths are the even 16ths. */
+export function isEighthStep(step: number): boolean {
+  return Number.isInteger(step) && step % STEPS_PER_EIGHTH === 0;
+}
+
+/** True when a step falls on a quarter-note beat: beats 1, 2, 3 and 4 of the bar. */
+export function isQuarterBeat(step: number): boolean {
+  return Number.isInteger(step) && step % STEPS_PER_BEAT === 0;
+}
+
+/** True on beats 1 and 3, where the melody prefers a chord tone. */
+export function isStrongBeat(step: number): boolean {
+  if (!Number.isInteger(step)) return false;
+  const inBar = stepInBar(step);
+  return inBar === 0 || inBar === STEPS_PER_BAR / 2;
+}
+
+/** Which quarter-note beat a step belongs to, counting from the origin. */
+export function beatIndex(step: number): number {
+  return Math.floor(step / STEPS_PER_BEAT);
+}
+
+/** The first eighth note at or after `time`, as a grid point. */
+export function nextEighthAtOrAfter(time: number, stepSeconds = SIXTEENTH): GridPoint {
+  const step = stepAtOrAfter(time, stepSeconds);
+  const eighth = step % STEPS_PER_EIGHTH === 0 ? step : step + 1;
+  return { step: eighth, time: eighth * stepSeconds };
+}
+
+/** How loud a note on a given step is, relative to one on beat 1. */
+export const ACCENTS = { beatOne: 1, beatThree: 0.9, other: 0.75 } as const;
+
+/** The accent weight of a step: the pulse the whole sea is played against. */
+export function accentForStep(step: number): number {
+  const inBar = stepInBar(step);
+  if (inBar === 0) return ACCENTS.beatOne;
+  if (inBar === STEPS_PER_BAR / 2) return ACCENTS.beatThree;
+  return ACCENTS.other;
+}

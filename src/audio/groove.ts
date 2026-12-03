@@ -1,50 +1,32 @@
 /**
- * The backing groove: a quiet pulse of soft drums under a low hum that moves
- * through Am, F, C, G, two bars each. It starts with the audio and never stops.
+ * The backing groove: a soft kick, a shaker you can only just hear, and a pad
+ * moving through the progression. It starts with the audio and never stops.
  *
  * Scheduling uses the usual lookahead: a timer wakes often and books events a
  * short way into the future, so the timing comes from the audio clock rather
  * than from the browser's timer.
+ *
+ * The progression itself lives in `src/sea/chords.ts`, so the pad and the
+ * arranger cannot disagree about which chord is current.
  */
 
-import { SIXTEENTH, STEPS_PER_BAR } from '../sea/grid.ts';
+import { STEPS_PER_BAR, SIXTEENTH } from '../sea/grid.ts';
+import { STEPS_PER_CHORD, chordAtStep, type Chord } from '../sea/chords.ts';
 import { midiToFreq } from '../sea/scale.ts';
 
-export interface Chord {
-  readonly name: string;
-  /** Voicing as MIDI notes: root, fifth, then the note that colours the chord. */
-  readonly notes: readonly number[];
-}
-
-export const PROGRESSION: readonly Chord[] = [
-  { name: 'Am', notes: [45, 52, 60] }, // A2 E3 C4
-  { name: 'F', notes: [41, 48, 57] }, // F2 C3 A3
-  { name: 'C', notes: [48, 55, 64] }, // C3 G3 E4
-  { name: 'G', notes: [43, 50, 59] }, // G2 D3 B3
-];
-
-/** How many bars each chord is held. */
-export const BARS_PER_CHORD = 2;
-
-const STEPS_PER_CHORD = STEPS_PER_BAR * BARS_PER_CHORD;
 const SILENCE = 0.0001;
 
-/** Steps within a bar that carry a soft kick, a low tom, and a brushed hat. */
+/** Beat 1 and the "and" of beat 3. */
 const KICK_STEPS: readonly number[] = [0, 10];
-const TOM_STEPS: readonly number[] = [6];
-const HAT_STEPS: readonly number[] = [4, 7, 12, 14];
 
-/** The chord sounding at a given 16th-note step. */
-export function chordAtStep(step: number): Chord {
-  const index = Math.floor(Math.max(0, step) / STEPS_PER_CHORD) % PROGRESSION.length;
-  return PROGRESSION[index];
-}
+/** Every eighth note of the bar. */
+const SHAKER_STEPS: readonly number[] = [0, 2, 4, 6, 8, 10, 12, 14];
 
 export interface GrooveNodes {
   readonly ctx: AudioContext;
-  /** Bus for the drums. */
+  /** Bus for the kick and the shaker. */
   readonly drums: AudioNode;
-  /** Bus for the hum and the noise swells. */
+  /** Bus for the pad. */
   readonly hum: AudioNode;
   readonly noise: AudioBuffer;
 }
@@ -86,20 +68,17 @@ export class Groove {
 
   private scheduleStep(step: number, time: number): void {
     const inBar = ((step % STEPS_PER_BAR) + STEPS_PER_BAR) % STEPS_PER_BAR;
-    if (step % STEPS_PER_CHORD === 0) this.scheduleChord(chordAtStep(step), time);
-    if (KICK_STEPS.includes(inBar)) this.kick(time, inBar === 0 ? 1 : 0.7);
-    if (TOM_STEPS.includes(inBar)) this.kick(time, 0.4, 1.35);
-    if (HAT_STEPS.includes(inBar)) this.hat(time, inBar === 4 || inBar === 12 ? 1 : 0.6);
-    // A slow breath of noise once every two bars, like water over a reef.
-    if (step % (STEPS_PER_BAR * 2) === STEPS_PER_BAR) this.swell(time);
+    if (step % STEPS_PER_CHORD === 0) this.schedulePad(chordAtStep(step), time);
+    if (KICK_STEPS.includes(inBar)) this.kick(time, inBar === 0 ? 1 : 0.72);
+    if (SHAKER_STEPS.includes(inBar)) this.shaker(time, inBar === 0 || inBar === 8 ? 1 : 0.7);
   }
 
-  private kick(time: number, amount: number, pitchScale = 1): void {
+  private kick(time: number, amount: number): void {
     const { ctx, drums } = this.nodes;
     const osc = ctx.createOscillator();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(110 * pitchScale, time);
-    osc.frequency.exponentialRampToValueAtTime(42 * pitchScale, time + 0.1);
+    osc.frequency.setValueAtTime(110, time);
+    osc.frequency.exponentialRampToValueAtTime(42, time + 0.1);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(SILENCE, time);
@@ -112,64 +91,43 @@ export class Groove {
     setTimeout(() => env.disconnect(), 1200);
   }
 
-  private hat(time: number, amount: number): void {
+  /** A grain of noise, high and almost inaudible: the pulse, not a rhythm part. */
+  private shaker(time: number, amount: number): void {
     const { ctx, drums, noise } = this.nodes;
     const source = ctx.createBufferSource();
     source.buffer = noise;
     source.loop = true;
 
     const band = ctx.createBiquadFilter();
-    band.type = 'highpass';
-    band.frequency.value = 6500;
+    band.type = 'bandpass';
+    band.frequency.value = 5200;
+    band.Q.value = 0.9;
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(SILENCE, time);
-    env.gain.linearRampToValueAtTime(0.045 * amount, time + 0.004);
-    env.gain.exponentialRampToValueAtTime(SILENCE, time + 0.1);
+    env.gain.linearRampToValueAtTime(0.014 * amount, time + 0.004);
+    env.gain.exponentialRampToValueAtTime(SILENCE, time + 0.06);
 
     source.connect(band).connect(env).connect(drums);
     source.start(time, Math.random() * 1.5);
-    source.stop(time + 0.14);
+    source.stop(time + 0.09);
     setTimeout(() => env.disconnect(), 800);
   }
 
-  private swell(time: number): void {
-    const { ctx, hum, noise } = this.nodes;
-    const source = ctx.createBufferSource();
-    source.buffer = noise;
-    source.loop = true;
-
-    const band = ctx.createBiquadFilter();
-    band.type = 'bandpass';
-    band.frequency.setValueAtTime(400, time);
-    band.frequency.linearRampToValueAtTime(1500, time + 1.6);
-    band.Q.value = 0.8;
-
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(SILENCE, time);
-    env.gain.linearRampToValueAtTime(0.035, time + 0.9);
-    env.gain.exponentialRampToValueAtTime(SILENCE, time + 2.4);
-
-    source.connect(band).connect(env).connect(hum);
-    source.start(time, Math.random() * 1.2);
-    source.stop(time + 2.5);
-    setTimeout(() => env.disconnect(), 3400);
-  }
-
-  /** A slow swell of detuned tone, held for two bars then faded out. */
-  private scheduleChord(chord: Chord, time: number): void {
+  /** Sines with soft harmonics, swelling over 1.4 s and held for two bars. */
+  private schedulePad(chord: Chord, time: number): void {
     const { ctx, hum } = this.nodes;
     const hold = SIXTEENTH * STEPS_PER_CHORD;
-    const attack = 1.3;
+    const attack = 1.4;
     const release = 1.5;
     const until = time + hold + release + 0.1;
 
     const tone = ctx.createBiquadFilter();
     tone.type = 'lowpass';
-    tone.frequency.setValueAtTime(380, time);
-    tone.frequency.linearRampToValueAtTime(760, time + hold * 0.5);
-    tone.frequency.linearRampToValueAtTime(400, time + hold + release);
-    tone.Q.value = 0.9;
+    tone.frequency.setValueAtTime(420, time);
+    tone.frequency.linearRampToValueAtTime(820, time + hold * 0.5);
+    tone.frequency.linearRampToValueAtTime(440, time + hold + release);
+    tone.Q.value = 0.7;
 
     /** One slow swell shape, shared by the chord tones. */
     const swell = (peak: number): GainNode => {
@@ -181,19 +139,20 @@ export class Groove {
       return env;
     };
 
-    const chordEnv = swell(0.1);
-    tone.connect(chordEnv).connect(hum);
+    const padEnv = swell(0.1);
+    tone.connect(padEnv).connect(hum);
 
     for (const midi of chord.notes) {
-      /** Oscillator type, detune in cents, and level. */
-      const pair: readonly (readonly [OscillatorType, number, number])[] = [
-        ['triangle', -6, 0.55],
-        ['sawtooth', 6, 0.16],
+      /** Harmonic ratio, level, and detune in cents. */
+      const partials: readonly (readonly [number, number, number])[] = [
+        [1, 0.55, -4],
+        [2, 0.11, 4],
+        [3, 0.04, -7],
       ];
-      for (const [type, cents, level] of pair) {
+      for (const [ratio, level, cents] of partials) {
         const osc = ctx.createOscillator();
-        osc.type = type;
-        osc.frequency.value = midiToFreq(midi);
+        osc.type = 'sine';
+        osc.frequency.value = midiToFreq(midi) * ratio;
         osc.detune.value = cents;
         const gain = ctx.createGain();
         gain.gain.value = level;
@@ -204,7 +163,7 @@ export class Groove {
     }
 
     // Sub-bass root, an octave below the voicing.
-    const subEnv = swell(0.13);
+    const subEnv = swell(0.12);
     const sub = ctx.createOscillator();
     sub.type = 'sine';
     sub.frequency.value = midiToFreq(chord.notes[0] - 12);
@@ -214,7 +173,7 @@ export class Groove {
 
     setTimeout(
       () => {
-        chordEnv.disconnect();
+        padEnv.disconnect();
         subEnv.disconnect();
         tone.disconnect();
       },
