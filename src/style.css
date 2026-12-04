@@ -1,8 +1,9 @@
-/* One old sea-tale face, self-hosted from public/fonts with its OFL licence
-   beside it. The latin subset only: it sets the title and nothing else. */
+/* One dripping Halloween face, self-hosted from public/fonts with its OFL licence
+   beside it. The latin subset only: it sets the title and nothing else. It is the
+   project's single display face — it replaced the old one rather than joining it. */
 @font-face {
-  font-family: 'IM Fell English SC';
-  src: url('/fonts/im-fell-english-sc-latin-400.woff2') format('woff2');
+  font-family: 'Creepster';
+  src: url('/fonts/creepster-latin-400.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -10,11 +11,20 @@
 
 :root {
   color-scheme: dark;
-  --deep: #050b18;
-  --glow: #7cf7e4;
-  --text: #e6fbff;
-  /* The one Halloween accent: the moon's halo, the murk, the edges of the wisps. */
-  --violet: #7a4fe0;
+  /* Midnight purple-black: the colour of the night this all happens on. */
+  --deep: #0b0614;
+  /* The Halloween palette. Everything on the page is one of these. */
+  --pumpkin: #ff7518;
+  --amber: #ffb648;
+  --purple: #8a4fd8;
+  --ghost: #7bea4a;
+  --ember: #e03a16;
+  --text: #f6ecdf;
+  /* How tall the graveyard along the bottom edge stands. Every line of chrome
+     that used to sit on the bottom edge now clears it by this much, because a
+     readout laid across a lit jack-o'-lantern cannot be read at all. Tracks the
+     pumpkin sizing in src/ui/hauntedDeep.ts. */
+  --graveyard: min(20vh, 186px);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--deep);
@@ -38,15 +48,31 @@ body {
 }
 
 body {
-  background: radial-gradient(ellipse at 50% 120%, #0f4152 0%, #071628 45%, var(--deep) 75%);
+  /* A purple-black night with embers in the ground it stands on. */
+  background: radial-gradient(ellipse at 50% 120%, #45122c 0%, #1d0b26 45%, var(--deep) 78%);
   touch-action: none; /* the pointer can act as a hand, so don't scroll or zoom */
   user-select: none;
 }
 
 /* Full-screen webcam, mirrored like a selfie view.
-   A lit room through a webcam is far brighter than the sea, so the image is
-   dimmed, drained of colour and pushed towards blue before it is shown: the
-   player should read as a figure down in the water, not as a face on a call. */
+
+   The player has to be clearly visible — the whole point of the thing is hands
+   moving the sea, and a demo video of an invisible player shows nothing — but
+   they should read as a spectre rather than a face on a call. So: drained to
+   greyscale, pushed hard on contrast, and tinted ghost green through the
+   sepia/hue-rotate pair, which is how you tint a greyscale image with filters
+   alone.
+
+   Measured in headless Chromium against the fake camera's test pattern, veil
+   included and the note layers hidden: mean luminance 0.172, against 0.054 for
+   the cold version of this filter on the same pattern. The player's brightest
+   pixel lands near 0.62 while a sounding note reaches 1.0, so the sea is still
+   the brightest thing on screen.
+
+   Brightness and contrast are the two numbers to move if a room turns out
+   darker than that; the pair of them is what sets the mean, and the sweep that
+   chose them put brightness 0.86 at 0.156 and 0.95 at 0.195. Nothing else here
+   is load-bearing. */
 .camera {
   position: fixed;
   inset: 0;
@@ -54,7 +80,7 @@ body {
   height: 100%;
   object-fit: cover;
   transform: scaleX(-1);
-  filter: brightness(0.26) saturate(0.3) contrast(1.15) hue-rotate(-12deg);
+  filter: grayscale(1) brightness(0.9) contrast(1.72) sepia(0.62) hue-rotate(55deg) saturate(2.1);
   opacity: 0;
   transition: opacity 400ms ease;
 }
@@ -63,20 +89,22 @@ body {
   opacity: 1;
 }
 
-/* Deep water over the player: a blue-teal wash and a vignette that swallows the
-   edges. Translucent, and under the sea canvas, so the notes still add light
-   over it and the water is never painted out. */
+/* The haunted night over the player: a purple-green wash and a vignette that
+   swallows the edges. The centre is nearly clear so the figure shows through it,
+   and the edges stay dark so the figure is a shape in the dark and not a webcam
+   feed with a filter on it. Translucent, and under the sea canvas, so the notes
+   still add light over it and the water is never painted out. */
 .veil {
   position: fixed;
   inset: 0;
   background:
     radial-gradient(
-      ellipse 85% 75% at 50% 45%,
-      rgb(4 12 24 / 15%) 0%,
-      rgb(3 10 22 / 55%) 58%,
-      rgb(1 4 10 / 92%) 100%
+      ellipse 88% 78% at 50% 46%,
+      rgb(12 6 20 / 4%) 0%,
+      rgb(10 5 18 / 34%) 52%,
+      rgb(5 2 10 / 92%) 100%
     ),
-    linear-gradient(180deg, rgb(10 48 64 / 42%) 0%, rgb(5 18 36 / 58%) 100%);
+    linear-gradient(180deg, rgb(48 18 62 / 30%) 0%, rgb(16 26 14 / 40%) 100%);
   opacity: 0;
   transition: opacity 400ms ease;
   pointer-events: none;
@@ -86,7 +114,7 @@ body {
   opacity: 1;
 }
 
-/* The moon and the murk, then the sea of notes, then the wisps on the hands. */
+/* The moon and the graveyard, then the sea of notes, then the ghosts on the hands. */
 .deep,
 .sea,
 .overlay {
@@ -110,18 +138,20 @@ body {
   mix-blend-mode: screen;
 }
 
+/* The chrome along the bottom now has pumpkins behind it, so every line of it
+   carries enough shadow to stay readable over candlelight. */
 .hud {
   position: fixed;
-  bottom: 10px;
+  bottom: var(--graveyard);
   left: 12px;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 18px;
-  color: rgb(230 251 255 / 55%);
+  color: rgb(246 236 223 / 58%);
   font-size: 0.72rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  text-shadow: 0 0 18px rgb(5 11 24 / 90%);
+  text-shadow: 0 0 6px rgb(11 6 20 / 95%), 0 0 18px rgb(11 6 20 / 90%);
   pointer-events: none;
 }
 
@@ -146,9 +176,9 @@ body {
   margin: 0;
   padding: 10px 16px;
   transform: translateX(-50%);
-  border: 1px solid rgb(124 247 228 / 40%);
+  border: 1px solid rgb(255 117 24 / 45%);
   border-radius: 12px;
-  background: rgb(7 22 40 / 85%);
+  background: rgb(20 8 28 / 88%);
   line-height: 1.4;
   text-align: center;
   pointer-events: none;
@@ -165,14 +195,16 @@ body {
   text-align: center;
 }
 
+/* Dimmed towards the middle only, so the moon, the bats and the graveyard are
+   all still plainly there behind the words. */
 .camera-on .intro {
-  background: rgb(5 11 24 / 60%);
+  background: radial-gradient(ellipse 70% 60% at 50% 45%, rgb(11 6 20 / 72%) 0%, rgb(11 6 20 / 10%) 100%);
 }
 
-/* The only thing on the page not set in system-ui: one old sea-tale face for the
-   name, with a teal glow and a wider violet one behind it, breathing over nine
-   seconds. Slow enough to read as something alive under the water, and nothing
-   here blinks.
+/* The only thing on the page not set in system-ui: the dripping Halloween face,
+   in pumpkin orange, with a candle-amber glow and a wider witch-purple one
+   behind it, breathing over nine seconds. Slow enough to read as something alive
+   in the dark, and nothing here blinks.
 
    Only `opacity` is animated, deliberately. Animating the `text-shadow` is the
    obvious way to breathe a glow and it costs a full repaint of a 96px-blurred
@@ -181,11 +213,13 @@ body {
    shadow is painted once and the whole title fades as one layer. */
 .intro h1 {
   margin: 0;
-  font-family: 'IM Fell English SC', 'Iowan Old Style', Georgia, serif;
-  font-size: clamp(3rem, 10vw, 6rem);
+  color: var(--pumpkin);
+  font-family: 'Creepster', 'Chiller', 'Iowan Old Style', Georgia, serif;
+  font-size: clamp(3.4rem, 12vw, 7.5rem);
   font-weight: 400;
-  letter-spacing: 0.06em;
-  text-shadow: 0 0 30px rgb(124 247 228 / 55%), 0 0 92px rgb(122 79 224 / 40%);
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+  text-shadow: 0 0 18px rgb(255 182 72 / 70%), 0 0 54px rgb(255 117 24 / 55%), 0 0 110px rgb(138 79 216 / 50%);
   will-change: opacity;
   animation: haunt 9s ease-in-out infinite;
 }
@@ -193,7 +227,7 @@ body {
 @keyframes haunt {
   0%,
   100% {
-    opacity: 0.72;
+    opacity: 0.78;
   }
   50% {
     opacity: 1;
@@ -205,29 +239,33 @@ body {
   margin: 0 0 12px;
   font-size: 1.15rem;
   line-height: 1.45;
-  opacity: 0.85;
+  text-shadow: 0 0 14px rgb(11 6 20 / 90%);
+  opacity: 0.88;
 }
 
+/* Candlelight in a button: amber rim, a warm pool inside it, and a glow that
+   spills out the way the pumpkins' does. */
 .start {
   padding: 0.7em 2.4em;
-  border: 1px solid var(--glow);
+  border: 1px solid var(--amber);
   border-radius: 999px;
-  background: rgb(124 247 228 / 12%);
-  box-shadow: 0 0 24px rgb(124 247 228 / 35%);
-  color: inherit;
+  background: radial-gradient(ellipse at 50% 120%, rgb(255 117 24 / 42%) 0%, rgb(255 117 24 / 14%) 70%);
+  box-shadow: 0 0 26px rgb(255 117 24 / 50%), inset 0 0 20px rgb(255 182 72 / 22%);
+  color: var(--text);
   font: inherit;
   font-size: 1.25rem;
+  letter-spacing: 0.02em;
   cursor: pointer;
   transition: background 150ms ease, box-shadow 150ms ease;
 }
 
 .start:hover {
-  background: rgb(124 247 228 / 22%);
-  box-shadow: 0 0 36px rgb(124 247 228 / 55%);
+  background: radial-gradient(ellipse at 50% 120%, rgb(255 140 40 / 60%) 0%, rgb(255 117 24 / 24%) 70%);
+  box-shadow: 0 0 42px rgb(255 138 36 / 72%), inset 0 0 26px rgb(255 192 96 / 34%);
 }
 
 .start:focus-visible {
-  outline: 2px solid var(--text);
+  outline: 2px solid var(--amber);
   outline-offset: 4px;
 }
 
@@ -250,7 +288,8 @@ body {
 .together {
   font-size: 0.86rem;
   letter-spacing: 0.04em;
-  opacity: 0.6;
+  text-shadow: 0 0 12px rgb(11 6 20 / 90%);
+  opacity: 0.66;
 }
 
 .together {
@@ -260,23 +299,27 @@ body {
 .status {
   margin: 0;
   font-size: 0.9rem;
-  opacity: 0.7;
+  text-shadow: 0 0 12px rgb(11 6 20 / 90%);
+  opacity: 0.75;
 }
 
 .status:empty {
   display: none;
 }
 
+/* Lifted clear of the pumpkins along the bottom edge, and shadowed so it reads
+   over the fog rolling behind it. */
 .credit {
   position: absolute;
-  bottom: 18px;
+  bottom: var(--graveyard);
   left: 50%;
   max-width: min(92vw, 820px);
   transform: translateX(-50%);
-  color: rgb(230 251 255 / 40%);
+  color: rgb(246 236 223 / 48%);
   font-size: 0.7rem;
   letter-spacing: 0.08em;
   line-height: 1.5;
+  text-shadow: 0 0 10px rgb(11 6 20 / 95%);
   text-transform: uppercase;
 }
 
@@ -284,25 +327,26 @@ body {
    A line of light at the bottom of the water, never a panel. */
 .nudge {
   position: fixed;
-  bottom: 44px;
+  bottom: calc(var(--graveyard) + 30px);
   left: 50%;
   margin: 0;
   transform: translateX(-50%);
-  color: rgb(230 251 255 / 80%);
+  color: rgb(246 236 223 / 85%);
   font-size: 0.88rem;
   letter-spacing: 0.12em;
-  text-shadow: 0 0 22px rgb(122 79 224 / 60%);
+  text-shadow: 0 0 10px rgb(11 6 20 / 95%), 0 0 24px rgb(255 117 24 / 65%);
   opacity: 0;
   transition: opacity 1400ms ease;
   pointer-events: none;
 }
 
 .nudge.listening {
-  opacity: 0.55;
+  opacity: 0.6;
 }
 
-/* Less motion asked for: the murk, the bats and the wisps are slowed right down
-   in the canvas layers, and the drifting chrome here simply stops. */
+/* Less motion asked for: the fog, the bats, the ghosts and the candles are all
+   slowed right down in the canvas layers, the bats and the drifting ghost stay
+   away altogether, and the drifting chrome here simply stops. */
 @media (prefers-reduced-motion: reduce) {
   .intro h1 {
     animation: none;

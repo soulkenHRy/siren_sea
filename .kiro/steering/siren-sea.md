@@ -31,56 +31,120 @@ something general. Do not add configuration, abstraction or features nobody aske
 
 ## The look
 
-A haunted sea on Halloween night. Deep water under a full moon, not a neon toy.
+A haunted house party on the water. Someone looking at a single screenshot for one second has to
+know it is Halloween — that is the bar, and the first version of this theme failed it by being
+tasteful. Bold wins over subtle here.
 
-- The resting sea is nearly dark. Notes lurk at low brightness and flare when they sound, and that
-  contrast is the whole effect. If a screenshot of the idle sea looks bright, it is wrong.
-- Light adds: additive compositing, blend modes that lighten, glows that bloom where they overlap.
-  Never paint an opaque background over the water; the webcam has to show through.
-- Cold palette: deep blues at depth through teal to near-white at the surface. One accent is
-  allowed, a deep violet around hue 262, and it belongs to three things only: the moon's halo, the
-  murk, and the edges of the wisps. **No orange and no other warm accent** — the sea is drowned,
-  not decorated.
+- **Halloween palette, and nothing outside it.** Pumpkin orange (hue 26), candle amber (hue 40),
+  witch purple (hue 278), ghost green (hue 104) and ember red (hue 8), over a midnight purple-black
+  background (`--deep: #0b0614`). No teal, no navy, no cold blue anywhere: they were the old
+  palette and they read as an aquarium, not as Halloween. Every colour in the CSS and in the canvas
+  layers is one of those five.
+- **Each note layer owns one of them**, in `LAYERS` in `src/sea/layers.ts`, which is the only place
+  note colour is defined: bells pumpkin orange at the surface, harp ghost green, voices witch
+  purple, sea floor bass ember red. Changing those four `hsl` tuples re-tints the whole sea; the
+  `echoSend` and `reverbSend` that sit beside them are sound and must not move with them.
+- The resting sea is still nearly dark. Notes lurk at low brightness and flare when they sound, and
+  that contrast is the whole effect. If a screenshot of the idle sea looks bright, it is wrong.
+  **Watch this when you change a hue.** Resting brightness is set in luminance, not in alpha: green
+  carries about 0.72 of a pixel's luminance where blue carries 0.07, so turning the sea green and
+  orange at the old alphas measured a washed-out 0.21 mean on the idle screen. The resting numbers
+  in `seaRenderer.ts` came down by nearly half to pay for it.
+- Light adds — additive compositing, blend modes that lighten, glows that bloom where they overlap
+  — and that still governs the water itself. **Never paint an opaque background over it**; the
+  webcam has to show through. The decorations are the one exception and they are deliberate: the
+  pumpkins, tombstones, spider and bats are opaque sprites, and they are allowed to be because they
+  sit on the edges of the screen, not across the water the player is playing.
 - Movement is slow and liquid. Nothing snaps, nothing bounces hard, nothing blinks. A glow that
   breathes takes seconds per cycle; a flicker is two slow sines beating, never an on and an off.
-- Chrome stays out of the way: small, dim, uppercase, no panels or controls over the water.
+  The candles pulse on the groove's beat, which is the one quick movement allowed, and even that is
+  a swell with a cubed decay rather than a switch.
+- Chrome stays out of the way: small, dim, uppercase, no panels or controls over the water. The
+  graveyard along the bottom edge now occupies the corner the chrome used to sit in, so the HUD, the
+  nudge and the credit all clear it by `--graveyard`. A readout laid across a lit jack-o'-lantern
+  cannot be read at all.
 
 ### What is on screen, from the back forwards
 
-Four layers, stacked by DOM order. Each one only ever adds light to the one behind
-it: every canvas is light painted on a transparent background, so nothing in the
-scenery can darken the water.
+Four layers, stacked by DOM order. The water only ever gains light: the canvases are light painted
+on transparent backgrounds, so nothing in the scenery darkens the sea except the decorations
+standing at its edges.
 
-- **The camera and the veil.** The player as a dim figure under deep water.
-- **The deep** (`src/ui/hauntedDeep.ts`). The top of the screen is the surface, and a full moon
-  shines through it: a soft disc redrawn in horizontal slices that slide on their own sines, so it
-  wobbles like light through water, inside a faint violet halo. Three pale moonbeams slant down
-  into the deep and sway. Every 30 to 60 seconds a few bats flit across the moon — punched out with
-  `destination-out`, so a silhouette darkens whatever it crosses without knowing its colour. A
-  low-opacity violet murk drifts sideways near the surface and near the floor, like fog on water.
+- **The camera and the veil.** The player as a green spectre. Greyscale, high contrast, tinted
+  ghost green through a `sepia`/`hue-rotate` pair, and about three times as bright as the drowned
+  version was: mean luminance **0.167** against the old 0.054. That is a requirement, not a taste —
+  the whole project is hands moving a sea, and a demo video of an invisible player shows nothing.
+  The veil's centre is nearly clear so the figure reads through it, and the vignette still swallows
+  the edges. The player's brightest pixel lands near 0.61 where a sounding note reaches 1.0, so the
+  sea stays the brightest thing on screen.
+- **The deep** (`src/ui/hauntedDeep.ts`). All the scenery, on one canvas:
+  - A **harvest moon** through the surface — a big orange disc with craters darker than its face,
+    redrawn in horizontal slices that slide on their own sines so it wobbles like light through
+    water, inside a warm orange halo. Three amber beams slant down into the deep and sway.
+  - **Bats you can see.** 60 to 120 px wingspan, wings flapping at 9 Hz, a near-black body with a
+    thin purple rim light baked into the sprite. The rim is the point: a plain silhouette reads
+    against the moon and vanishes over dark water, so the shape is lit from behind instead. A flock
+    of 3 to 6 crosses the whole screen every 15 to 25 seconds, and one bat always flutters around
+    the moon, so the sky is never empty.
+  - A **graveyard** along the bottom edge: five carved jack-o'-lanterns at different sizes with
+    candlelight flickering out of the carved face, which **pulses brighter on every beat**, and
+    three tombstones between them, one reading `RIP`.
+  - **Graveyard fog**: three thin bands, a purple haze at the surface and thick green and purple on
+    the ground, each masked to cling to what it lies on and scrolled over the feet of the stones
+    and the pumpkins.
+  - **Webs** in both top corners, faintly glowing, drawn additively, with the radii fading outwards
+    so the web thins into the dark; and a **spider** on a thread from the top edge, bobbing slowly.
+  - A large translucent **sheet ghost** drifts across the water every 20 to 40 seconds, leaning and
+    stretching as it goes.
 - **The sea** (`src/ui/seaRenderer.ts`). The notes. This layer is always the brightest thing on
   screen; the scenery behind it exists to be outshone.
-- **The wisps** (`src/ui/wispOverlay.ts`). A sounded note gives up a wisp that rises and is gone
-  inside a second and a half, like a soul leaving the water, capped so a harp run never looks busy.
-  Each hand carries a will-o'-the-wisp: a cold flame with a short tail of where it has just been.
+- **The wisps** (`src/ui/wispOverlay.ts`). A sounded note gives up a little cartoon sheet ghost —
+  white cloth, two dark eyes, a wavy hem, tinted with its own note's colour — which rises and is
+  gone inside a second and a half, capped so a harp run never looks busy. These are the one thing on
+  that canvas drawn with plain alpha rather than added to the water, because added light cannot make
+  a dark mark and a sheet ghost with no eyes is a smudge. Each hand carries ghost fire: green flame
+  around an orange core, with a short tail of where it has just been.
 
 ### The rules that keep it at 60 fps
 
-- Pre-render anything that does not change. Every sprite here — moon, beam, murk band, bat pose,
-  wisp, flame — is painted once into an offscreen canvas and afterwards only scaled, moved, rotated
+- Pre-render anything that does not change. Every sprite here — moon, halo, beam, fog band, bat
+  pose, web, spider, pumpkin, carved face, candle, tombstone, sheet ghost, wisp, flame, note glow,
+  hand wake — is painted once into an offscreen canvas and afterwards only scaled, moved, rotated
   and faded with `globalAlpha`.
-- **No allocation in a draw loop.** No arrays, no objects, no built colour strings per frame.
-  Particles live in fixed-size pools with a free slot found by scan, and trails in pre-allocated
-  `Float32Array`s. A template-string `hsl(...)` per particle is an allocation too.
+- **Fill is the budget on the deep layer, and it grows with the square.** Everything there is a
+  soft gradient, so cost follows area, not shape count. A fog band is drawn twice a frame across
+  the full window, which makes a tenth of the window height added to one band a fifth of a screen
+  of alpha blending; three beams drawn rotated and additive are the largest single fill; and a
+  candle glow drawn once per pumpkin at twice the gourd's width is half a screen on its own. The
+  whole graveyard, the webs, the spider, the sheet ghost and the bigger moon together cost about
+  2 ms a frame, which was most of the headroom this page had, and getting a third of it back was a
+  matter of trimming spreads and band heights rather than removing anything.
+- **No allocation in a draw loop.** No arrays, no objects, no built colour strings, no gradients per
+  frame. Particles live in fixed-size pools with a free slot found by scan, and trails in
+  pre-allocated `Float32Array`s. A template-string `hsl(...)` per particle is an allocation too, and
+  so is a `createRadialGradient` per hand: both were in `seaRenderer.ts` until the Halloween pass,
+  and the fix in each case was a constant or a sprite built once up front.
 - Scenery that is all soft gradient can render below the device pixel ratio. The deep draws at half
-  of CSS pixels and the compositor scales it up; the sea stays at the full ratio, capped at 2.
+  of CSS pixels and the compositor scales it up; the sea stays at the full ratio, capped at 2. Draw
+  decorations large and softly lit for that reason: at half resolution a thin line or small
+  lettering does not survive the upscale, which is why the pumpkins are 100 to 176 px wide and the
+  `RIP` is carved at a fifth of the stone's height.
 - **Count the full-window layers, and give at most one of them a blend mode.** This is where the
   frame budget actually goes, and it is not where it looks like it goes. Measured in headless
   software rendering: the deep layer's drawing is free — hiding the layer while still drawing every
   frame of it gives a clean 60 fps — but compositing it as a second `mix-blend-mode: screen` layer
   cost about 16 ms a frame and halved the frame rate. Plain alpha compositing gets almost all of it
   back, and over near-black water it looks the same. Before adding another full-window element,
-  measure with it hidden, so you know whether you are paying for paint or for composite.
+  measure with it hidden, so you know whether you are paying for paint or for composite. The
+  Halloween pass added a great deal of scenery and no layer, which is why it cost 2 ms rather than
+  16: the budget is layers, and decorations are cheap by comparison.
+- **Measure at the cap and off it.** A capped `requestAnimationFrame` reads 16.67 ms whether a
+  frame cost 14 ms or 16.6 ms, so it tells you the frame rate and hides the headroom. Run Chromium
+  with `--disable-frame-rate-limit --disable-gpu-vsync` when you need to know what is left.
+- **Hand tracking is the elephant, and it is not yours.** MediaPipe inference on the CPU in
+  software rendering halves the frame rate on its own — 33 ms a frame with the camera playing,
+  identically on `main` and on any branch. Block `hand_landmarker.task` and let the mouse drive when
+  you are measuring anything else, or the number you get is the tracker's and not your feature's.
 - Animate `opacity` and `transform`, never `text-shadow`. Breathing a 90px-blurred glow on
   six-rem text by animating the shadow repaints it every frame, which on its own halved the frame
   rate of the start screen. Animating the element's opacity paints the shadow once.
@@ -88,10 +152,13 @@ scenery can darken the water.
 ### Typography and motion preferences
 
 - One display face, self-hosted as a woff2 in `public/fonts` with its OFL licence beside it, and it
-  sets the title only. Everything else is system-ui. Do not add a second web font.
+  sets the title only. Everything else is system-ui. **Do not add a second web font** — it is
+  Creepster, the dripping Halloween face, and when it arrived it replaced IM Fell English SC rather
+  than joining it, licence and woff2 deleted together. Swap the one face; never end up with two.
 - Honour `prefers-reduced-motion`. Drifts slow right down through `motionScale()` in
-  `src/ui/motion.ts`, the bats stay in the belfry, and the title's glow stops breathing. A fade
-  still takes the time it always took: scale movement, never the clock on a fade.
+  `src/ui/motion.ts`, the bats stay in the belfry, the sheet ghost stays wherever ghosts wait, and
+  the title's glow stops breathing. A fade still takes the time it always took: scale movement,
+  never the clock on a fade.
 
 ## Sound rules
 
