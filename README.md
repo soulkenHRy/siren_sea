@@ -44,15 +44,22 @@ Everything runs in the browser. There is no backend, and the video never leaves 
 - The **mouse acts as one hand** with the same data whenever the camera cannot play: blocked,
   missing, busy, unsupported, or lost mid-session. The page says which in one line and keeps going.
 
-**The look.** The webcam is dimmed, drained of colour, tinted blue-teal and vignetted, so the player
-reads as a dim figure under deep water at night and the notes stay the brightest thing on screen.
-Measured against a bright test pattern, the treatment takes the camera's mean luminance from 0.40 to
-0.05, while a sounding note peaks at 0.99.
+**The look.** A haunted house party on the water: a harvest moon over a sea of orange, green,
+purple and ember notes, with rim-lit bats crossing it, a sheet ghost drifting past, and a graveyard
+of carved pumpkins and tombstones standing in green and purple fog along the bottom edge. The
+pumpkins' candles pulse on the beat of the groove. A sounded note gives up a little sheet ghost;
+each hand carries green fire with an orange core.
+
+The webcam turns the player into a green spectre — greyscale, high contrast, tinted ghost green,
+vignetted — bright enough to be plainly visible while the notes stay the brightest thing on screen.
+Measured against a bright test pattern, the treatment puts the camera's mean luminance at 0.17 and
+its brightest pixel at 0.61, where a sounding note reaches 1.0.
 
 The plans, as requirements, design and tasks, are in
 [`.kiro/specs/sea-and-sound/`](.kiro/specs/sea-and-sound) for the sea itself,
-[`.kiro/specs/melodic-sea/`](.kiro/specs/melodic-sea) for the way it makes music, and
-[`.kiro/specs/played-by-hand/`](.kiro/specs/played-by-hand) for the hands, the look and the deploy.
+[`.kiro/specs/melodic-sea/`](.kiro/specs/melodic-sea) for the way it makes music,
+[`.kiro/specs/played-by-hand/`](.kiro/specs/played-by-hand) for the hands and the deploy, and
+[`.kiro/specs/haunted-house-party/`](.kiro/specs/haunted-house-party) for the way it looks.
 
 ## Run it
 

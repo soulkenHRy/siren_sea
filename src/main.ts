@@ -2,6 +2,7 @@ import './style.css';
 import { SeaAudio } from './audio/index.ts';
 import {
   Arranger,
+  BEAT,
   DEFAULT_NOTE_COUNT,
   HandWaves,
   createField,
@@ -147,9 +148,15 @@ function frame(now: number): void {
   lastFrameMs = now;
   elapsed += dt;
 
-  // The moon, the murk and the bats run from the moment the page loads: the start
-  // screen sits in the same water the instrument does.
-  deep.draw(dt, elapsed);
+  // The moon, the fog, the bats and the graveyard run from the moment the page
+  // loads: the start screen sits in the same water the instrument does.
+  //
+  // The candles pulse on the groove, so the beat is read off the same grid clock
+  // the music is measured on. Before Start there is no audio clock to read, so
+  // the page clock stands in at the same tempo and the start screen still has a
+  // pulse in it; after Start the pumpkins and the bass line agree.
+  const beats = (audio === null ? elapsed : Math.max(0, audio.now)) / BEAT;
+  deep.draw(dt, elapsed, beats - Math.floor(beats));
 
   if (source !== null) {
     // Hand data for the rest of the app: stable id, palm and index fingertip

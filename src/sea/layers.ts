@@ -22,15 +22,22 @@ export interface Layer {
 }
 
 /**
- * Index 0 is the bottom of the screen, index 3 the top. Colours are unchanged
- * from the first version of the sea; the sends are lower, so a melody stays in
- * front of its own tail.
+ * Index 0 is the bottom of the screen, index 3 the top.
+ *
+ * The colours are the Halloween palette, read bottom to top: embers on the sea
+ * floor, witch purple through the middle water, ghost green for the harp and
+ * pumpkin orange for the bells at the surface. Four hues far enough apart that
+ * you can hear the sea by looking at it, and warm at both ends of the column so
+ * no part of the screen reads as cold water.
+ *
+ * The sends are untouched by the colour work: a melody stays in front of its own
+ * tail, as before.
  */
 export const LAYERS: readonly Layer[] = [
-  { id: 'bass', label: 'sea floor bass', hsl: [228, 72, 58], echoSend: 0.06, reverbSend: 0.22 },
-  { id: 'voices', label: 'drowned voices', hsl: [202, 80, 62], echoSend: 0.14, reverbSend: 0.5 },
-  { id: 'harp', label: 'harp', hsl: [172, 78, 64], echoSend: 0.22, reverbSend: 0.34 },
-  { id: 'bells', label: 'glass bells', hsl: [186, 92, 84], echoSend: 0.3, reverbSend: 0.4 },
+  { id: 'bass', label: 'sea floor bass', hsl: [8, 88, 54], echoSend: 0.06, reverbSend: 0.22 },
+  { id: 'voices', label: 'drowned voices', hsl: [278, 74, 62], echoSend: 0.14, reverbSend: 0.5 },
+  { id: 'harp', label: 'harp', hsl: [104, 80, 58], echoSend: 0.22, reverbSend: 0.34 },
+  { id: 'bells', label: 'glass bells', hsl: [26, 96, 62], echoSend: 0.3, reverbSend: 0.4 },
 ];
 
 export const LAYER_COUNT = LAYERS.length;
